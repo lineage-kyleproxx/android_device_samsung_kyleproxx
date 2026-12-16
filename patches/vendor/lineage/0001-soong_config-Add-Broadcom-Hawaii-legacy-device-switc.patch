@@ -1,0 +1,81 @@
+From ce5b1662fd100c15afd3f255201d3033c648ceaf Mon Sep 17 00:00:00 2001
+From: kylepro-port <kylepro-port@localhost>
+Date: Wed, 16 Dec 2026 21:11:08 +0100
+Subject: [PATCH] soong_config: Add Broadcom Hawaii legacy device switches
+
+- TARGET_DISABLE_ASHMEM_TRACKING -> lineage.disable_ashmem_tracking
+- BOARD_EGL_WORKAROUND_BUG_10194508 -> lineage.egl_workaround_bug_10194508
+- TARGET_USES_BRCM_HAWAII_OMX -> lineage.uses_brcm_hawaii_omx
+---
+ build/soong/android/variable.go | 12 ++++++++++++
+ build/soong/soong_config.mk     |  3 +++
+ 2 files changed, 15 insertions(+)
+
+diff --git a/build/soong/android/variable.go b/build/soong/android/variable.go
+index 2136f01..23b94e3 100644
+--- a/build/soong/android/variable.go
++++ b/build/soong/android/variable.go
+@@ -9,6 +9,12 @@ type Product_variables struct {
+ 	Bootloader_message_offset struct {
+ 		Cflags []string
+ 	}
++	Disable_ashmem_tracking struct {
++		Cflags []string
++	}
++	Egl_workaround_bug_10194508 struct {
++		Cppflags []string
++	}
+ 	Has_legacy_camera_hal1 struct {
+ 		Cflags []string
+ 	}
+@@ -35,6 +41,9 @@ type Product_variables struct {
+ 	Target_shim_libs struct {
+ 		Cppflags []string
+ 	}
++	Uses_brcm_hawaii_omx struct {
++		Cppflags []string
++	}
+ 	Uses_generic_camera_parameter_library struct {
+ 		Srcs []string
+ 	}
+@@ -77,6 +86,8 @@ type ProductVariables struct {
+ 	Additional_gralloc_10_usage_bits  *string `json:",omitempty"`
+ 	Apply_msm8974_1440p_egl_workaround  *bool `json:",omitempty"`
+ 	Bootloader_message_offset  *int `json:",omitempty"`
++	Disable_ashmem_tracking  *bool `json:",omitempty"`
++	Egl_workaround_bug_10194508  *bool `json:",omitempty"`
+ 	Has_legacy_camera_hal1  *bool `json:",omitempty"`
+ 	Java_Source_Overlays *string `json:",omitempty"`
+ 	Should_skip_waiting_for_qsee  *bool `json:",omitempty"`
+@@ -87,6 +98,7 @@ type ProductVariables struct {
+ 	Target_omx_legacy_rescaling  *bool `json:",omitempty"`
+ 	Target_process_sdk_version_override *string `json:",omitempty"`
+ 	Target_shim_libs  *string `json:",omitempty"`
++	Uses_brcm_hawaii_omx  *bool `json:",omitempty"`
+ 	Uses_generic_camera_parameter_library  *bool `json:",omitempty"`
+ 	Uses_metadata_as_fde_key  *bool `json:",omitempty"`
+ 	Uses_nvidia_enhancements  *bool `json:",omitempty"`
+diff --git a/build/soong/soong_config.mk b/build/soong/soong_config.mk
+index 0820d67..21012f6 100644
+--- a/build/soong/soong_config.mk
++++ b/build/soong/soong_config.mk
+@@ -7,6 +7,8 @@ _contents := $(_contents)    "Lineage":{$(newline)
+ $(call add_json_str_omitempty, Additional_gralloc_10_usage_bits, $(TARGET_ADDITIONAL_GRALLOC_10_USAGE_BITS))
+ $(call add_json_bool, Apply_msm8974_1440p_egl_workaround, $(filter true,$(TARGET_MSM8974_1440P_EGL_WORKAROUND)))
+ $(call add_json_val_default, Bootloader_message_offset, $(BOOTLOADER_MESSAGE_OFFSET), 0)
++$(call add_json_bool, Disable_ashmem_tracking, $(filter true,$(TARGET_DISABLE_ASHMEM_TRACKING)))
++$(call add_json_bool, Egl_workaround_bug_10194508, $(filter true,$(BOARD_EGL_WORKAROUND_BUG_10194508)))
+ $(call add_json_bool, Has_legacy_camera_hal1, $(filter true,$(TARGET_HAS_LEGACY_CAMERA_HAL1)))
+ $(call add_json_str, Java_Source_Overlays, $(JAVA_SOURCE_OVERLAYS))
+ $(call add_json_bool, Should_skip_waiting_for_qsee, $(filter true,$(TARGET_KEYMASTER_SKIP_WAITING_FOR_QSEE)))
+@@ -17,6 +19,7 @@ $(call add_json_bool, Supports_legacy_hw_fde, $(filter true,$(TARGET_LEGACY_HW_D
+ $(call add_json_bool, Target_omx_legacy_rescaling, $(filter true,$(TARGET_OMX_LEGACY_RESCALING)))
+ $(call add_json_str_omitempty, Target_process_sdk_version_override, $(TARGET_PROCESS_SDK_VERSION_OVERRIDE))
+ $(call add_json_str_omitempty, Target_shim_libs, $(TARGET_LD_SHIM_LIBS))
++$(call add_json_bool, Uses_brcm_hawaii_omx, $(filter true,$(TARGET_USES_BRCM_HAWAII_OMX)))
+ $(call add_json_bool, Uses_generic_camera_parameter_library, $(if $(TARGET_SPECIFIC_CAMERA_PARAMETER_LIBRARY),,true))
+ $(call add_json_bool, Uses_metadata_as_fde_key, $(filter true,$(TARGET_USES_METADATA_AS_FDE_KEY)))
+ $(call add_json_bool, Uses_nvidia_enhancements, $(filter true,$(NV_ANDROID_FRAMEWORK_ENHANCEMENTS)))
+-- 
+2.43.0
+
