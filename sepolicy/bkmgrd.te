@@ -1,12 +1,11 @@
+# Samsung EFS backup manager
 type bkmgrd, domain;
-type bkmgrd_exec, file_type, exec_type;
+type bkmgrd_exec, exec_type, vendor_file_type, file_type;
 
 init_daemon_domain(bkmgrd)
 
-allow bkmgrd self:capability setuid;
 allow bkmgrd radio_device:chr_file rw_file_perms;
+allow bkmgrd efs_file:dir create_dir_perms;
+allow bkmgrd efs_file:file create_file_perms;
 allow bkmgrd radio_data_file:dir rw_dir_perms;
 allow bkmgrd radio_data_file:file create_file_perms;
-allow bkmgrd system_file:lnk_file { getattr };
-
-file_type_auto_trans(bkmgrd, system_data_file, radio_data_file);

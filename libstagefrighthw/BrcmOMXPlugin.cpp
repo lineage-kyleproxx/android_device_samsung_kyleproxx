@@ -18,8 +18,8 @@
 
 #include <dlfcn.h>
 
+#include <log/log.h>
 #include <media/hardware/HardwareAPI.h>
-#include <media/stagefright/foundation/ADebug.h>
 
 namespace android {
 
@@ -125,8 +125,10 @@ OMX_ERRORTYPE BrcmOMXPlugin::getRolesOfComponent(
         err = (*mGetRolesOfComponentHandle)(
                 const_cast<OMX_STRING>(name), &numRoles2, array);
 
-        CHECK_EQ(err, OMX_ErrorNone);
-        CHECK_EQ(numRoles, numRoles2);
+        LOG_ALWAYS_FATAL_IF(err != OMX_ErrorNone,
+                "getRolesOfComponent(%s) failed: %d", name, err);
+        LOG_ALWAYS_FATAL_IF(numRoles != numRoles2,
+                "getRolesOfComponent(%s): %u != %u roles", name, numRoles, numRoles2);
 
         for (OMX_U32 i = 0; i < numRoles; ++i) {
             String8 s((const char *)array[i]);

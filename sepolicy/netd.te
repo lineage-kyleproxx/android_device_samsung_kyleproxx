@@ -1,2 +1,0 @@
-#============= netd ==============
-allow netd netd:capability sys_module;

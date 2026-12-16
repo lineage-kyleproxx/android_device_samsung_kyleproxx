@@ -1,17 +1,11 @@
-# sensord service
+# Bosch sensor daemon
 type sensord, domain;
-type sensord_exec, file_type, exec_type;
+type sensord_exec, exec_type, vendor_file_type, file_type;
 
 init_daemon_domain(sensord)
 
-allow sensord system_data_file:dir { create setattr write };
-allow sensord system_data_file:fifo_file create;
-allow sensord sysfs:file { open read write };
-allow sensord system_data_file:file { read };
-allow sensord system_data_file:fifo_file read;
-allow sensord system_data_file:file { create read setattr write };
-allow sensord system_data_file:dir add_name;
-allow sensord system_data_file:file { add_name open };
-allow sensord system_data_file:fifo_file { open write };
-allow sensord system_data_file:fifo_file setattr;
-allow sensord system_data_file:file { append setattr };
+allow sensord input_device:dir r_dir_perms;
+allow sensord input_device:chr_file rw_file_perms;
+allow sensord sysfs:file rw_file_perms;
+allow sensord efs_file:dir search;
+allow sensord efs_file:file r_file_perms;

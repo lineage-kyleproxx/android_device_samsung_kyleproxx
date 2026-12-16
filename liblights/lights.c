@@ -19,9 +19,10 @@
 
 #define LOG_TAG "lights"
 
-#include <cutils/log.h>
+#include <log/log.h>
 
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 #include <errno.h>

@@ -37,20 +37,26 @@
         <value>3.4</value>
         <value>3.4</value>
     </array>
-    <array name="cpu.speeds">
+    <!-- Single cluster, two Cortex-A9 cores -->
+    <array name="cpu.clusters.cores">
+        <value>2</value>
+    </array>
+    <array name="cpu.core_speeds.cluster0">
         <value>100000</value>
         <value>200000</value>
         <value>400000</value>
         <value>800000</value>
         <value>1000000</value>
     </array>
-    <item name="cpu.idle">1.4</item>
-    <item name="cpu.awake">44</item>
-    <array name="cpu.active">
+    <array name="cpu.core_power.cluster0">
         <value>55.4</value>
         <value>82.1</value>
         <value>113.7</value>
         <value>205.4</value>
         <value>259.0</value>
     </array>
+    <item name="cpu.cluster_power.cluster0">0</item>
+    <item name="cpu.suspend">1.4</item>
+    <item name="cpu.idle">1.4</item>
+    <item name="cpu.active">44</item>
 </device>

@@ -22,8 +22,6 @@
 # For Hawaii
 /dev/mm_v3d                 0666    system  graphics
 /dev/mm_isp                 0666    system  camera
-/dev/bcm_isp                0666    system  camera
-/dev/mm_isp                 0666    system  camera
 /dev/mm_interlock           0666    system  graphics
 /dev/mm_h264                0666    media   media
 /dev/h264_ol                0666    media   media
@@ -41,6 +39,9 @@
 /dev/bcm_irpc               0666    radio   radio
 
 # Misc
-/dev/mem                    0666    system  root
 /dev/ttyGS0                 0666    system  system
 /dev/snd/controlC0          0666    system  audio
+
+# Legacy android_usb adb function (no FunctionFS)
+/dev/android_adb            0660    adb     adb
+/dev/android_adb_enable     0660    adb     adb

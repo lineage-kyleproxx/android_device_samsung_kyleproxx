@@ -1,0 +1,88 @@
+//
+// Copyright (C) 2026 The LineageOS Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+// Shims that restore symbols/ABI the KitKat-era hawaii blobs expect.
+// They are attached to individual blobs through TARGET_LD_SHIM_LIBS.
+
+// android_atomic_* (no longer exported by libcutils since Oreo)
+// users: libGLES_hawaii, gralloc/hwcomposer.hawaii, libuip,
+//        libBrcmOMX_Component, camera.hawaii
+cc_library_shared {
+    name: "libshim_atomic",
+    vendor: true,
+    srcs: ["atomic.c"],
+    cflags: ["-Wall", "-Werror"],
+    header_libs: ["libcutils_headers"],
+}
+
+// VectorImpl/SortedVectorImpl reserved vtable slots (pre-L layout)
+// users: audio.primary.hawaii, camera.hawaii
+cc_library_shared {
+    name: "libshim_vectorimpl",
+    vendor: true,
+    srcs: ["vectorimpl.cpp"],
+    cflags: ["-Wall", "-Werror"],
+    shared_libs: ["liblog"],
+}
+
+// ICU 4.8 entry points (system/lib: libicuuc is not vendor-available)
+// users: libGLES_hawaii
+cc_library_shared {
+    name: "libshim_icu",
+    srcs: ["icu.cpp"],
+    cflags: ["-Wall", "-Werror"],
+    shared_libs: ["libicuuc"],
+}
+
+// ifc_set_mtu() (dropped from libnetutils) and the pre-char16_t
+// Parcel::writeString16() mangling
+// users: libbrcm_ril
+cc_library_shared {
+    name: "libshim_ril",
+    vendor: true,
+    srcs: ["ril.cpp"],
+    cflags: ["-Wall", "-Werror"],
+    shared_libs: [
+        "libbinder",
+        "liblog",
+        "libutils",
+    ],
+}
+
+// SensorManager::SensorManager(), Singleton<SensorManager> and
+// SensorManager::createEventQueue() as glgps expects them
+// users: glgps
+cc_library_shared {
+    name: "libshim_gps",
+    vendor: true,
+    srcs: ["gps.cpp"],
+    cflags: ["-Wall", "-Werror"],
+    shared_libs: [
+        "liblog",
+        "libsensor",
+        "libutils",
+    ],
+}
+
+// Makes sure Singleton<GraphicBufferMapper> exists before the OMX blob
+// would construct one with the KitKat object size
+// users: libBrcmOMX_Component
+cc_library_shared {
+    name: "libshim_omx",
+    vendor: true,
+    srcs: ["omx.cpp"],
+    cflags: ["-Wall", "-Werror"],
+    shared_libs: ["libui"],
+}

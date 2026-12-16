@@ -1,0 +1,2 @@
+# gps.hawaii talks to glgps over /dev/socket/gps
+unix_socket_connect(hal_gnss_default, gps, gpsd)

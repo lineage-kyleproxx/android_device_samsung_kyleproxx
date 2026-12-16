@@ -1,3 +1,5 @@
+# Hawaii device nodes and partitions
+type gps_device, dev_type;
 type efs_block_device, dev_type;
-type radio_block_device, dev_type;
-type cam_block_device, dev_type;
+type modem_block_device, dev_type;
+type param_block_device, dev_type;

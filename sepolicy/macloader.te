@@ -1,13 +1,13 @@
+# Samsung Wi-Fi MAC/NVRAM loader
 type macloader, domain;
-type macloader_exec, file_type, exec_type;
+type macloader_exec, exec_type, vendor_file_type, file_type;
 
 init_daemon_domain(macloader)
 
-# Read EFS
-allow macloader efs_file:dir rw_dir_perms;
-allow macloader efs_file:file rw_file_perms;
-allow macloader self:capability { dac_override sys_module net_raw net_admin };
-allow macloader self:udp_socket { create ioctl };
-
-# allow getattr of link files in vendor for bt
-allow macloader system_file:lnk_file { getattr };
+allow macloader self:capability { chown fowner fsetid };
+allow macloader efs_file:dir search;
+allow macloader efs_file:file r_file_perms;
+allow macloader wifi_data_file:dir rw_dir_perms;
+allow macloader wifi_data_file:file create_file_perms;
+allow macloader system_data_file:dir rw_dir_perms;
+type_transition macloader system_data_file:file wifi_data_file;
