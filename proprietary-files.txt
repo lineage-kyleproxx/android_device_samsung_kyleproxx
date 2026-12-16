@@ -1,0 +1,147 @@
+# All blobs are taken from GT-S7580 stock firmware (S7580XXUBOL1),
+# paths are relative to /system of the stock image.
+# kyleproxx Android 9: everything device-specific goes to /system/vendor.
+
+# Audio
+etc/asound.conf
+lib/hw/acoustics.default.so:vendor/lib/hw/acoustics.default.so
+lib/hw/alsa.default.so:vendor/lib/hw/alsa.default.so
+lib/hw/audio.primary.hawaii.so:vendor/lib/hw/audio.primary.hawaii.so
+lib/hw/audio.usb.hawaii.so:vendor/lib/hw/audio.usb.hawaii.so
+lib/libOMX.brcm.audio.aac.decoder.so:vendor/lib/libOMX.brcm.audio.aac.decoder.so
+lib/libOMX.brcm.audio.aac.encoder.so:vendor/lib/libOMX.brcm.audio.aac.encoder.so
+lib/libOMX.brcm.audio.amrnb.decoder.so:vendor/lib/libOMX.brcm.audio.amrnb.decoder.so
+lib/libOMX.brcm.audio.amrwb.encoder.so:vendor/lib/libOMX.brcm.audio.amrwb.encoder.so
+lib/libOMX.brcm.audio.mp3.decoder.so:vendor/lib/libOMX.brcm.audio.mp3.decoder.so
+lib/libOMX.brcm.audio.mp3.encoder.so:vendor/lib/libOMX.brcm.audio.mp3.encoder.so
+lib/lib_DNSe_NRSS_ver224c.so:vendor/lib/lib_DNSe_NRSS_ver224c.so
+lib/lib_SamsungRec_V01006.so:vendor/lib/lib_SamsungRec_V01006.so
+lib/lib_Samsung_Resampler.so:vendor/lib/lib_Samsung_Resampler.so
+lib/lib_Samsung_SB_AM_for_ICS_v04004.so:vendor/lib/lib_Samsung_SB_AM_for_ICS_v04004.so
+lib/libasound.so:vendor/lib/libasound.so
+lib/libsamsungRecord.so:vendor/lib/libsamsungRecord.so
+lib/libsamsungRecord_ns.so:vendor/lib/libsamsungRecord_ns.so
+lib/libsamsungSoundbooster.so:vendor/lib/libsamsungSoundbooster.so
+usr/keylayout/samsung-keypad.kl:vendor/usr/keylayout/samsung-keypad.kl
+usr/lib/alsa-lib/libasound_module_pcm_bcmfilter.so
+usr/lib/alsa-lib/libbcm_hp_filter.so
+usr/lib/alsa-lib/libbcm_test_filter.so
+usr/share/alsa/alsa.conf
+
+# Bluetooth
+bin/BCM4330B1_002.001.003.0967.1173.hcd:vendor/firmware/BCM4330B1_002.001.003.0967.1173.hcd
+
+# Camera
+lib/hw/camera.hawaii.so:vendor/lib/hw/camera.hawaii.so
+lib/libISP.so:vendor/lib/libISP.so
+lib/libisp2.so:vendor/lib/libisp2.so
+lib/libjpeg_turbo.so:vendor/lib/libjpeg_turbo.so
+
+# GPS
+bin/glgps:vendor/bin/glgps
+bin/gps.cer:vendor/etc/gps/gps.cer
+etc/gps.conf
+etc/gps/glconfig.xml:vendor/etc/gps/glconfig.xml
+lib/hw/gps.hawaii.so:vendor/lib/hw/gps.hawaii.so
+
+# Graphics
+lib/egl/libGLES_hawaii.so:vendor/lib/egl/libGLES_hawaii.so
+lib/hw/gralloc.hawaii.so:vendor/lib/hw/gralloc.hawaii.so
+lib/hw/hwcomposer.hawaii.so:vendor/lib/hw/hwcomposer.hawaii.so
+lib/libV3D_csc.so:vendor/lib/libV3D_csc.so
+lib/libV3D_driver.so:vendor/lib/libV3D_driver.so
+lib/libVCE_csl.so:vendor/lib/libVCE_csl.so
+lib/libVCE_driver.so:vendor/lib/libVCE_driver.so
+lib/libVCE_imageconv.so:vendor/lib/libVCE_imageconv.so
+lib/libVCE_vtq.so:vendor/lib/libVCE_vtq.so
+lib/libVCOS.so:vendor/lib/libVCOS.so
+lib/libbralloc.so:vendor/lib/libbralloc.so
+lib/libcontainers.so:vendor/lib/libcontainers.so
+lib/libuip.so:vendor/lib/libuip.so
+lib/libv3d.so:vendor/lib/libv3d.so
+
+# Input
+usr/idc/Vendor_0001_Product_0001_Version_0100.idc:vendor/usr/idc/Vendor_0001_Product_0001_Version_0100.idc
+usr/idc/sec_touchscreen.idc:vendor/usr/idc/sec_touchscreen.idc
+usr/keychars/bcm_keypad_v2.kcm:vendor/usr/keychars/bcm_keypad_v2.kcm
+usr/keylayout/bcm_headset.kl:vendor/usr/keylayout/bcm_headset.kl
+usr/keylayout/bcm_keypad_v2.kl:vendor/usr/keylayout/bcm_keypad_v2.kl
+usr/keylayout/gpio-keys.kl:vendor/usr/keylayout/gpio-keys.kl
+
+# Media
+etc/media_profiles.xml:vendor/etc/media_profiles_V1_0.xml
+
+# Media (OMX)
+lib/libBrcmOMX_Component.so:vendor/lib/libBrcmOMX_Component.so
+lib/libBrcmOMX_Core.so:vendor/lib/libBrcmOMX_Core.so
+lib/libFraunhoferAAC.so:vendor/lib/libFraunhoferAAC.so
+lib/libOMX.brcm.video.dummy.decoder.so:vendor/lib/libOMX.brcm.video.dummy.decoder.so
+lib/libOMX.brcm.video.dummy.encoder.so:vendor/lib/libOMX.brcm.video.dummy.encoder.so
+lib/libOMX.brcm.video.h263.decoder.so:vendor/lib/libOMX.brcm.video.h263.decoder.so
+lib/libOMX.brcm.video.h263.encoder.so:vendor/lib/libOMX.brcm.video.h263.encoder.so
+lib/libOMX.brcm.video.h264.async.hw.encoder.so:vendor/lib/libOMX.brcm.video.h264.async.hw.encoder.so
+lib/libOMX.brcm.video.h264.decoder.so:vendor/lib/libOMX.brcm.video.h264.decoder.so
+lib/libOMX.brcm.video.h264.encoder.so:vendor/lib/libOMX.brcm.video.h264.encoder.so
+lib/libOMX.brcm.video.h264.hw.decoder.so:vendor/lib/libOMX.brcm.video.h264.hw.decoder.so
+lib/libOMX.brcm.video.h264.hw.encoder.so:vendor/lib/libOMX.brcm.video.h264.hw.encoder.so
+lib/libOMX.brcm.video.mpeg4.decoder.so:vendor/lib/libOMX.brcm.video.mpeg4.decoder.so
+lib/libOMX.brcm.video.mpeg4.encoder.so:vendor/lib/libOMX.brcm.video.mpeg4.encoder.so
+lib/libOMX.brcm.video.mpeg4.hw.decoder.so:vendor/lib/libOMX.brcm.video.mpeg4.hw.decoder.so
+lib/libOMX.brcm.video.vc1.hw.decoder.so:vendor/lib/libOMX.brcm.video.vc1.hw.decoder.so
+lib/libOMX.brcm.video.vpx.decoder.so:vendor/lib/libOMX.brcm.video.vpx.decoder.so
+lib/libaacdecoderwrapper.so:vendor/lib/libaacdecoderwrapper.so
+lib/libbrcmaacenc.so:vendor/lib/libbrcmaacenc.so
+lib/libbrcmamrnbaridec.so:vendor/lib/libbrcmamrnbaridec.so
+lib/libbrcmamrnbarienc.so:vendor/lib/libbrcmamrnbarienc.so
+lib/libbrcmamrwbaridec.so:vendor/lib/libbrcmamrwbaridec.so
+lib/libbrcmamrwbarienc.so:vendor/lib/libbrcmamrwbarienc.so
+lib/libbrcmcutils.so:vendor/lib/libbrcmcutils.so
+lib/libbrcmheaacdecoder.so:vendor/lib/libbrcmheaacdecoder.so
+lib/libbrcmmp3dec.so:vendor/lib/libbrcmmp3dec.so
+lib/libbrcmmp3enc.so:vendor/lib/libbrcmmp3enc.so
+lib/libbrcmparser.so:vendor/lib/libbrcmparser.so
+lib/libcodec_util.so:vendor/lib/libcodec_util.so
+lib/libcontrolcsc.so:vendor/lib/libcontrolcsc.so
+lib/libh263_dec_p3.so:vendor/lib/libh263_dec_p3.so
+lib/libh263_enc_p3.so:vendor/lib/libh263_enc_p3.so
+lib/libh264_dec_bp.so:vendor/lib/libh264_dec_bp.so
+lib/libh264_dec_hp.so:vendor/lib/libh264_dec_hp.so
+lib/libh264_dummy_enc.so:vendor/lib/libh264_dummy_enc.so
+lib/libh264_enc_bp.so:vendor/lib/libh264_enc_bp.so
+lib/libhwcodec.so:vendor/lib/libhwcodec.so
+lib/libmp3_dec_dummy.so:vendor/lib/libmp3_dec_dummy.so
+lib/libmpeg4_dec_asp.so:vendor/lib/libmpeg4_dec_asp.so
+lib/libmpeg4_dummy_enc.so:vendor/lib/libmpeg4_dummy_enc.so
+lib/libmpeg4_enc_sp.so:vendor/lib/libmpeg4_enc_sp.so
+lib/libmpeg4_fake_dec.so:vendor/lib/libmpeg4_fake_dec.so
+lib/libsAMRNB.so:vendor/lib/libsAMRNB.so
+lib/libsAMRWB.so:vendor/lib/libsAMRWB.so
+lib/libsmte.so:vendor/lib/libsmte.so
+lib/libsthmb.so:vendor/lib/libsthmb.so
+lib/libusb_config.so:vendor/lib/libusb_config.so
+lib/libvpx_dec.so:vendor/lib/libvpx_dec.so
+
+# Radio
+bin/bkmgrd:vendor/bin/bkmgrd
+lib/libat.so:vendor/lib/libat.so
+lib/libat_stubs.so:vendor/lib/libat_stubs.so
+lib/libbrcm_ril_KYLEPRO.so:vendor/lib/libbrcm_ril.so
+lib/libcapi2.so:vendor/lib/libcapi2.so
+lib/librpc.so:vendor/lib/librpc.so
+lib/libsecnativefeature.so:vendor/lib/libsecnativefeature.so
+lib/libsoc.so:vendor/lib/libsoc.so
+lib/libtiming.so:vendor/lib/libtiming.so
+lib/libuecodec.so:vendor/lib/libuecodec.so
+
+# Sensors
+bin/sensord:vendor/bin/sensord
+lib/hw/sensors.hawaii.so:vendor/lib/hw/sensors.hawaii.so
+
+# Shared (prebuilt STLport for camera/glgps)
+lib/libstlport.so:vendor/lib/libstlport.so
+
+# Wi-Fi
+etc/wifi/bcmdhd_apsta.bin:vendor/etc/wifi/bcmdhd_apsta.bin
+etc/wifi/bcmdhd_p2p.bin:vendor/etc/wifi/bcmdhd_p2p.bin
+etc/wifi/bcmdhd_sta.bin:vendor/etc/wifi/bcmdhd_sta.bin
+etc/wifi/nvram_net.txt:vendor/etc/wifi/nvram_net.txt

@@ -68,8 +68,7 @@ BOARD_CACHEIMAGE_FILE_SYSTEM_TYPE := ext4
 BOARD_FLASH_BLOCK_SIZE := 131072
 TARGET_USERIMAGES_USE_EXT4 := true
 TARGET_USERIMAGES_USE_F2FS := true
-# /vendor lives inside /system on this device
-TARGET_COPY_OUT_VENDOR := system/vendor
+# No vendor partition: Pie installs vendor files to /system/vendor
 
 # Filesystem
 BOARD_ROOT_EXTRA_FOLDERS := efs
