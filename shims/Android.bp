@@ -64,9 +64,9 @@ cc_library_shared {
 // SensorManager::SensorManager(), Singleton<SensorManager> and
 // SensorManager::createEventQueue() as glgps expects them
 // users: glgps
+// (system library: libsensor is not vendor-available)
 cc_library_shared {
     name: "libshim_gps",
-    vendor: true,
     srcs: ["gps.cpp"],
     cflags: ["-Wall", "-Werror"],
     shared_libs: [
