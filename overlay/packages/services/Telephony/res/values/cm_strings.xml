@@ -15,7 +15,7 @@
      limitations under the License.
 -->
 
-<resources xmlns:xliff="urnasis:names:tc:xliff:document:1.2 ">
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="network_wcdma_only" translatable="false">WCDMA Only</string>
     <string name="network_gsm_only" translatable="false">GSM only</string>
     <string name="network_wcdma_pref" translatable="false">WCDMA/GSM preferred</string>
