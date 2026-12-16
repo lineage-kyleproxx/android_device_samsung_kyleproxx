@@ -27,7 +27,8 @@ for project in $PROJECTS; do
         exit 1
     fi
     for patch in "$PATCHES_DIR/$project"/*.patch; do
-        subject="$(sed -n 's/^Subject: \[PATCH[^]]*\] //p' "$patch" | head -n 1)"
+        # git mailinfo unfolds wrapped headers and strips the [PATCH] prefix
+        subject="$(git mailinfo /dev/null /dev/null < "$patch" | sed -n 's/^Subject: //p')"
         if git -C "$TOP/$project" log --format=%s -n 200 | grep -qxF "$subject"; then
             echo "-- $project: already applied: $subject"
             continue
