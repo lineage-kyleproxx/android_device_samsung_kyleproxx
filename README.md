@@ -17,9 +17,10 @@ GT-S7580 (kylepro) and GT-S7582 (kyleprods). Android 9, non-Treble, 32-bit binde
 
 ## Repositories
 
-See `local_manifest.xml` in the port bundle. The kernel is the BroadcomOreo
-3.4.113 kernel (`lineage-15.1`) plus the `lineage-16.0` commit (seccomp,
-vndbinder, tmpfs xattrs, dtc build fix).
+All trees live in https://github.com/lineage-kyleproxx (branch `lineage-16.0`);
+see `local_manifest.xml`. The kernel is the BroadcomOreo 3.4.113 kernel
+(`lineage-15.1`) plus one commit (seccomp, vndbinder, tmpfs xattrs, dtc build
+fix); `apply.sh` skips that patch when the kernel already has it.
 
 Framework patches needed on top of lineage-16.0 (in `patches/`):
 
@@ -38,7 +39,8 @@ upstream, replaced by a shim in `shims/`, or not needed on Pie.
 
 ```
 repo init -u https://github.com/LineageOS/android.git -b lineage-16.0
-# copy local_manifest.xml to .repo/local_manifests/kyleproxx.xml
+curl -o .repo/local_manifests/kyleproxx.xml --create-dirs \
+  https://raw.githubusercontent.com/lineage-kyleproxx/android_device_samsung_kyleproxx/lineage-16.0/local_manifest.xml
 repo sync -c -j4
 bash device/samsung/kyleproxx/patches/apply.sh
 source build/envsetup.sh
