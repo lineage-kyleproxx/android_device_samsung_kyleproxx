@@ -99,11 +99,161 @@ int wrapper_get_camera_info(int camera_id, struct camera_info* info) {
     return 0;
 }
 
+// ---- device callbacks ----
+//
+// The Broadcom CallbackNotifier comes from the emulator camera HAL and calls
+// get_memory(fd, size, num, NULL): KitKat's CameraHardwareInterface ignored
+// the cookie, but Pie's CameraDevice::sGetMemory casts it to its CameraDevice
+// and mediaserver crashed on the first preview frame. Hand the HAL our own
+// callbacks and put the framework's cookie back in when the HAL drops it.
+// Only one camera streams at a time, so the most recently registered set of
+// callbacks is the one in use.
+
+struct callback_set {
+    camera_notify_callback notify = nullptr;
+    camera_data_callback data = nullptr;
+    camera_data_timestamp_callback data_timestamp = nullptr;
+    camera_request_memory get_memory = nullptr;
+    void* user = nullptr;
+};
+
+std::mutex gCallbackLock;
+callback_set gCallbacks;
+
+callback_set currentCallbacks() {
+    std::lock_guard<std::mutex> lock(gCallbackLock);
+    return gCallbacks;
+}
+
+void* cookie(const callback_set& cb, void* user) {
+    return user != nullptr ? user : cb.user;
+}
+
+camera_memory_t* cb_get_memory(int fd, size_t buf_size, unsigned int num_bufs, void* user) {
+    callback_set cb = currentCallbacks();
+    if (cb.get_memory == nullptr) return nullptr;
+    return cb.get_memory(fd, buf_size, num_bufs, cookie(cb, user));
+}
+
+void cb_notify(int32_t msg_type, int32_t ext1, int32_t ext2, void* user) {
+    callback_set cb = currentCallbacks();
+    if (cb.notify != nullptr) cb.notify(msg_type, ext1, ext2, cookie(cb, user));
+}
+
+void cb_data(int32_t msg_type, const camera_memory_t* data, unsigned int index,
+             camera_frame_metadata_t* metadata, void* user) {
+    callback_set cb = currentCallbacks();
+    if (cb.data != nullptr) cb.data(msg_type, data, index, metadata, cookie(cb, user));
+}
+
+void cb_data_timestamp(int64_t timestamp, int32_t msg_type, const camera_memory_t* data,
+                       unsigned int index, void* user) {
+    callback_set cb = currentCallbacks();
+    if (cb.data_timestamp != nullptr) {
+        cb.data_timestamp(timestamp, msg_type, data, index, cookie(cb, user));
+    }
+}
+
+// Per-device state: our copy of the HAL's ops table, so set_callbacks and
+// close can be intercepted without touching the HAL's static table.
+struct wrapped_device {
+    camera_device_ops_t ops;
+    camera_device_ops_t* real_ops;
+    int (*real_close)(hw_device_t*);
+};
+
+std::mutex gDeviceLock;
+struct device_entry {
+    camera_device_t* dev;
+    wrapped_device* state;
+};
+device_entry gDevices[4];
+
+wrapped_device* findDevice(camera_device_t* dev) {
+    std::lock_guard<std::mutex> lock(gDeviceLock);
+    for (auto& e : gDevices) {
+        if (e.dev == dev) return e.state;
+    }
+    return nullptr;
+}
+
+void wrapper_set_callbacks(struct camera_device* dev, camera_notify_callback notify_cb,
+                           camera_data_callback data_cb,
+                           camera_data_timestamp_callback data_cb_timestamp,
+                           camera_request_memory get_memory, void* user) {
+    wrapped_device* w = findDevice(dev);
+    if (w == nullptr) return;
+    {
+        std::lock_guard<std::mutex> lock(gCallbackLock);
+        gCallbacks.notify = notify_cb;
+        gCallbacks.data = data_cb;
+        gCallbacks.data_timestamp = data_cb_timestamp;
+        gCallbacks.get_memory = get_memory;
+        gCallbacks.user = user;
+    }
+    w->real_ops->set_callbacks(dev, notify_cb ? cb_notify : nullptr,
+                               data_cb ? cb_data : nullptr,
+                               data_cb_timestamp ? cb_data_timestamp : nullptr,
+                               get_memory ? cb_get_memory : nullptr, user);
+}
+
+int wrapper_close(hw_device_t* device) {
+    camera_device_t* dev = reinterpret_cast<camera_device_t*>(device);
+    wrapped_device* w = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(gDeviceLock);
+        for (auto& e : gDevices) {
+            if (e.dev == dev) {
+                w = e.state;
+                e.dev = nullptr;
+                e.state = nullptr;
+                break;
+            }
+        }
+    }
+    if (w == nullptr) return -EINVAL;
+    // The HAL's close() may look at its own ops table, so hand it back first.
+    dev->ops = w->real_ops;
+    int ret = w->real_close(device);
+    delete w;
+    return ret;
+}
+
 int wrapper_open(const hw_module_t* /* module */, const char* id, hw_device_t** device) {
     if (!vendorLoaded()) return -ENODEV;
     // The device keeps pointing at the vendor module, which is what the
     // HAL's own close() and internal bookkeeping expect.
-    return gVendorModule->common.methods->open(&gVendorModule->common, id, device);
+    int ret = gVendorModule->common.methods->open(&gVendorModule->common, id, device);
+    if (ret != 0 || *device == nullptr) return ret;
+
+    camera_device_t* dev = reinterpret_cast<camera_device_t*>(*device);
+    wrapped_device* w = new wrapped_device;
+    w->real_ops = dev->ops;
+    w->ops = *dev->ops;
+    w->ops.set_callbacks = wrapper_set_callbacks;
+    w->real_close = dev->common.close;
+
+    {
+        std::lock_guard<std::mutex> lock(gDeviceLock);
+        device_entry* slot = nullptr;
+        for (auto& e : gDevices) {
+            if (e.dev == nullptr) {
+                slot = &e;
+                break;
+            }
+        }
+        if (slot == nullptr) {
+            // Out of slots: leave this device unwrapped rather than fail.
+            ALOGW("too many open cameras, not wrapping camera %s", id);
+            delete w;
+            return 0;
+        }
+        slot->dev = dev;
+        slot->state = w;
+    }
+    dev->ops = &w->ops;
+    dev->common.close = wrapper_close;
+    return 0;
 }
 
 hw_module_methods_t camera_module_methods = {
