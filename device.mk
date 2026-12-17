@@ -108,10 +108,12 @@ PRODUCT_PACKAGES += \
     android.hardware.gnss@1.0-impl \
     android.hardware.gnss@1.0-service
 
-# Graphics (HWC1 hwcomposer.hawaii through hwc2on1adapter)
+# Graphics (HWC1 hwcomposer.hawaii through hwc2on1adapter).
+# The allocator is passthrough: gralloc.hawaii only allocates in a process
+# where the VideoCore driver has set up its memory allocator (SurfaceFlinger),
+# as on KitKat; in a standalone allocator service every allocation failed.
 PRODUCT_PACKAGES += \
     android.hardware.graphics.allocator@2.0-impl \
-    android.hardware.graphics.allocator@2.0-service \
     android.hardware.graphics.composer@2.1-impl \
     android.hardware.graphics.composer@2.1-service \
     android.hardware.graphics.mapper@2.0-impl \
