@@ -57,6 +57,7 @@ PRODUCT_COPY_FILES += \
 # Audio
 PRODUCT_PACKAGES += \
     android.hardware.audio@2.0-impl \
+    audio.primary.kyleproxx \
     android.hardware.audio.effect@2.0-impl \
     audio.a2dp.default \
     audio.r_submix.default \
@@ -86,7 +87,8 @@ PRODUCT_PACKAGES += \
 
 PRODUCT_PROPERTY_OVERRIDES += \
     camera2.portability.force_api=1 \
-    ro.hardware.camera=hawaii_wrapper
+    ro.hardware.camera=hawaii_wrapper \
+    ro.hardware.audio.primary=kyleproxx
 
 # Charger
 PRODUCT_PACKAGES += \
