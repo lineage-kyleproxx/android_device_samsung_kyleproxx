@@ -184,13 +184,14 @@ PRODUCT_COPY_FILES += \
 
 # Radio (Samsung libril + stock libbrcm_ril.so)
 PRODUCT_PACKAGES += \
+    libbrcm_ril_wrapper \
     libril \
     librilutils \
     rild
 
 PRODUCT_PROPERTY_OVERRIDES += \
-    rild.libpath=/system/vendor/lib/libbrcm_ril.so \
-    vendor.rild.libpath=/system/vendor/lib/libbrcm_ril.so \
+    rild.libpath=/system/vendor/lib/libbrcm_ril_wrapper.so \
+    vendor.rild.libpath=/system/vendor/lib/libbrcm_ril_wrapper.so \
     ro.ril.telephony.mqanelements=6 \
     ro.telephony.default_network=0 \
     ro.telephony.call_ring.multiple=false \
