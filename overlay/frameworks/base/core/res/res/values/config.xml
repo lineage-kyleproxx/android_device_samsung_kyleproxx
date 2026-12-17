@@ -184,8 +184,11 @@
          turned off and the screen off animation has been performed. -->
     <bool name="config_dozeAfterScreenOff">true</bool>
 
-    <!-- Dream of notifications -->
-    <bool name="config_powerDecoupleInteractiveModeFromDisplay">true</bool>
+    <!-- Keep the power HAL's interactive mode coupled to the display state.
+         power.hawaii ends early suspend from setInteractive(true), which must
+         come after PowerManager has stopped autosuspend; when decoupled it
+         came first and libsuspend's next "mem" blanked the panel again. -->
+    <bool name="config_powerDecoupleInteractiveModeFromDisplay">false</bool>
 
     <!-- Ultrasound support for Mic/speaker path -->
     <!-- Whether the default microphone audio source supports near-ultrasound frequencies
