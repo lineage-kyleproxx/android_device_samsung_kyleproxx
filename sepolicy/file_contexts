@@ -6,7 +6,6 @@
 /dev/mm_h264                                    u:object_r:video_device:s0
 /dev/h264_ol                                    u:object_r:video_device:s0
 /dev/brcm_h264                                  u:object_r:video_device:s0
-/dev/video[0-9]*                                u:object_r:video_device:s0
 /dev/bcm_unicam                                 u:object_r:camera_device:s0
 /dev/bcm_isp                                    u:object_r:camera_device:s0
 /dev/mm_isp                                     u:object_r:camera_device:s0
@@ -46,7 +45,6 @@
 /dev/block/mmcblk0p19                           u:object_r:userdata_block_device:s0
 
 # EFS
-/efs(/.*)?                                      u:object_r:efs_file:s0
 /efs/bluetooth(/.*)?                            u:object_r:bluetooth_efs_file:s0
 
 # Data
