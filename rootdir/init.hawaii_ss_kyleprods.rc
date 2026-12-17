@@ -228,6 +228,17 @@ service ril-daemon /system/vendor/bin/hw/rild
     group radio cache inet misc audio log readproc wakelock sdcard_rw system
     capabilities BLOCK_SUSPEND NET_ADMIN NET_RAW
 
+# Bluetooth
+# The kernel only lets CAP_NET_ADMIN toggle rfkill, and kernel 3.4 can't give
+# a non-root service that capability ("capabilities NET_ADMIN" is ignored),
+# so powering the BCM4330 failed with EPERM and the HAL timed out. Run the
+# Bluetooth HAL as root, as on the stock firmware.
+service vendor.bluetooth-1-0 /system/vendor/bin/hw/android.hardware.bluetooth@1.0-service
+    class hal
+    user root
+    group bluetooth net_bt
+    writepid /dev/stune/foreground/tasks
+
 # Wi-Fi
 # Kernel 3.4 has no ambient capabilities, so the "capabilities SYS_MODULE" of
 # the stock rc does nothing for a non-root service and loading dhd.ko fails
