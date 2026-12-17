@@ -117,7 +117,6 @@ TARGET_NEEDS_PLATFORM_TEXT_RELOCATIONS := true
 # Manifest
 DEVICE_MANIFEST_FILE := $(DEVICE_PATH)/manifest.xml
 DEVICE_MATRIX_FILE := $(DEVICE_PATH)/compatibility_matrix.xml
-DEVICE_FRAMEWORK_MANIFEST_FILE := system/libhidl/vintfdata/manifest_healthd_exclude.xml
 
 # Malloc: use the low-memory allocator config (768 MB RAM)
 MALLOC_SVELTE := true

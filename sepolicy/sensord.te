@@ -9,3 +9,6 @@ allow sensord input_device:chr_file rw_file_perms;
 allow sensord sysfs:file rw_file_perms;
 allow sensord efs_file:dir search;
 allow sensord efs_file:file r_file_perms;
+
+allow sensord sensor_data_file:dir create_dir_perms;
+allow sensord sensor_data_file:{ file fifo_file } create_file_perms;

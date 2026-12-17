@@ -37,6 +37,9 @@ on post-fs-data
     # GPS
     mkdir /data/gps 0770 gps system
 
+    # Sensors (BST HAL + sensord: calibration data and command FIFOs)
+    mkdir /data/misc/sensor 0775 system system
+
     # Wi-Fi
     mkdir /efs/wifi 0775 radio system
     mkdir /efs/imei 0775 radio system

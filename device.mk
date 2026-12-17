@@ -80,11 +80,13 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     android.hardware.camera.provider@2.4-impl \
     camera.device@1.0-impl \
+    camera.hawaii_wrapper \
     libion \
     Snap
 
 PRODUCT_PROPERTY_OVERRIDES += \
-    camera2.portability.force_api=1
+    camera2.portability.force_api=1 \
+    ro.hardware.camera=hawaii_wrapper
 
 # Charger
 PRODUCT_PACKAGES += \
@@ -122,9 +124,10 @@ PRODUCT_PROPERTY_OVERRIDES += \
     ro.zygote.disable_gl_preload=true \
     ro.egl.destroy_after_detach=true
 
-# Health
+# Health: vendor service (default) + healthd (backup), the Android 9
+# default for upgrading devices
 PRODUCT_PACKAGES += \
-    android.hardware.health@2.0-service.override
+    android.hardware.health@2.0-service
 
 # Keymaster (software)
 PRODUCT_PACKAGES += \

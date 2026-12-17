@@ -50,6 +50,7 @@
 # Data
 /data/gps(/.*)?                                 u:object_r:gps_data_file:s0
 /data/brcm(/.*)?                                u:object_r:brcm_data_file:s0
+/data/misc/sensor(/.*)?                         u:object_r:sensor_data_file:s0
 /data/atx(/.*)?                                 u:object_r:radio_data_file:s0
 /data/sec(/.*)?                                 u:object_r:radio_data_file:s0
 /data/\.cid\.info                               u:object_r:wifi_data_file:s0

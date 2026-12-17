@@ -44,7 +44,27 @@ using android::sp;
 using android::String16;
 using android::String8;
 
+#include <stdlib.h>
+
+#include <openssl/ssl.h>
+
+// BoringSSL only provides CRYPTO_malloc as a macro for OPENSSL_malloc.
+#undef CRYPTO_malloc
+
 extern "C" {
+
+// OpenSSL 1.0 entry points that BoringSSL only has as macros or not at all.
+// glgps never imports CRYPTO_free, so the memory is its own (the OpenSSL
+// 1.0 locking-callback array): plain malloc keeps any free() of it valid.
+__attribute__((visibility("default"))) void* CRYPTO_malloc(int num, const char* /* file */,
+                                                          int /* line */) {
+    return num > 0 ? malloc(num) : nullptr;
+}
+
+// SSLv3 is gone; negotiate the best available protocol instead.
+__attribute__((visibility("default"))) const SSL_METHOD* SSLv3_client_method(void) {
+    return SSLv23_client_method();
+}
 
 // Singleton<SensorManager>::sLock / ::sInstance. They are private members
 // of the template now, so define them through their mangled names.

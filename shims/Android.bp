@@ -62,7 +62,8 @@ cc_library_shared {
 }
 
 // SensorManager::SensorManager(), Singleton<SensorManager> and
-// SensorManager::createEventQueue() as glgps expects them
+// SensorManager::createEventQueue() as glgps expects them, plus the
+// OpenSSL 1.0 CRYPTO_malloc() and SSLv3_client_method()
 // users: glgps
 // (system library: libsensor is not vendor-available)
 cc_library_shared {
@@ -70,8 +71,10 @@ cc_library_shared {
     srcs: ["gps.cpp"],
     cflags: ["-Wall", "-Werror"],
     shared_libs: [
+        "libcrypto",
         "liblog",
         "libsensor",
+        "libssl",
         "libutils",
     ],
 }
