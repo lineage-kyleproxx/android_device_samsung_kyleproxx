@@ -218,14 +218,25 @@ on property:ro.dumpstate.dmesg=1
 
 # RIL: AOSP rild + Samsung libril + stock libbrcm_ril.so.
 # The Broadcom RIL needs root for /efs, the modem partition and bcm_* nodes,
-# as with the stock firmware. This definition wins over /vendor/etc/init/rild.rc.
-service vendor.ril-daemon /system/vendor/bin/hw/rild
+# as with the stock firmware. Without ENABLE_VENDOR_RIL_SERVICE, hardware/ril
+# installs rild.legacy.rc, which names the service "ril-daemon"; this file is
+# parsed first, so this definition wins. (Using any other name starts a second
+# rild that fights this one over the modem.)
+service ril-daemon /system/vendor/bin/hw/rild
     class main
     user root
     group radio cache inet misc audio log readproc wakelock sdcard_rw system
     capabilities BLOCK_SUSPEND NET_ADMIN NET_RAW
 
 # Wi-Fi
+# Kernel 3.4 has no ambient capabilities, so the "capabilities SYS_MODULE" of
+# the stock rc does nothing for a non-root service and loading dhd.ko fails
+# with EPERM. Run the legacy Wi-Fi HAL as root, as on the stock firmware.
+service vendor.wifi_hal_legacy /system/vendor/bin/hw/android.hardware.wifi@1.0-service
+    class hal
+    user root
+    group wifi gps
+
 service macloader /system/vendor/bin/macloader
     class main
     oneshot
