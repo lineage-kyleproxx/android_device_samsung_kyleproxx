@@ -182,6 +182,12 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.wifi.direct.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.direct.xml \
     frameworks/native/data/etc/android.software.sip.voip.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.software.sip.voip.xml
 
+# Power (early suspend: power.hawaii writes on/mem to /sys/power/state)
+PRODUCT_PACKAGES += \
+    android.hardware.power@1.0-impl \
+    android.hardware.power@1.0-service \
+    power.hawaii
+
 # Radio (Samsung libril + stock libbrcm_ril.so)
 PRODUCT_PACKAGES += \
     libbrcm_ril_wrapper \

@@ -1,0 +1,2 @@
+# Early suspend: power.hawaii writes "on"/"mem" to /sys/power/state
+allow hal_power_default sysfs_power:file rw_file_perms;
