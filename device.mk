@@ -122,6 +122,7 @@ PRODUCT_PACKAGES += \
 PRODUCT_PROPERTY_OVERRIDES += \
     ro.opengles.version=131072 \
     debug.hwui.renderer=opengl \
+    ro.sf.disable_hwc_overlays=1 \
     debug.hwui.use_buffer_age=false \
     ro.zygote.disable_gl_preload=true \
     ro.egl.destroy_after_detach=true
