@@ -146,6 +146,9 @@ BOARD_SUPPRESS_EMMC_WIPE := true
 # BOARD_MODEM_TYPE; xmm6262 is the closest match for this GSM/WCDMA modem.
 BOARD_PROVIDES_LIBRIL := true
 BOARD_MODEM_TYPE := xmm6262
+# Samsung's libril needs its vendor request/unsol IDs in ril.h; this header
+# includes the stock one and adds them (see ril/include/telephony/ril.h)
+TARGET_SPECIFIC_HEADER_PATH := $(DEVICE_PATH)/ril/include
 
 # SELinux
 BOARD_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy
