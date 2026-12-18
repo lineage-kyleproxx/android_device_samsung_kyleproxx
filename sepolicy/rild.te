@@ -6,3 +6,7 @@ allow rild efs_file:dir create_dir_perms;
 allow rild efs_file:file create_file_perms;
 allow rild self:capability { chown fowner setuid setgid };
 allow rild proc_net:file rw_file_perms;
+
+# Broadcom location IPC with gpsd uses named pipes under /data/gps.
+allow rild gps_data_file:dir { search write add_name };
+allow rild gps_data_file:fifo_file { create getattr setattr open read write };

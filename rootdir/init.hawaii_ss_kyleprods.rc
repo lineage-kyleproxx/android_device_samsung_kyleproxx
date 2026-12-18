@@ -34,8 +34,10 @@ on post-fs-data
     mkdir /data/atx 0771 system system
     mkdir /data/sec 0770 radio root
 
-    # GPS
-    mkdir /data/gps 0770 gps system
+    # Both gpsd and rild are in system. Inherit that group on new FIFOs
+    # and repair the root:radio server pipe left by previous builds.
+    mkdir /data/gps 2770 gps system
+    chown root system /data/gps/.rild.to_server
 
     # Sensors (BST HAL + sensord: calibration data and command FIFOs)
     mkdir /data/misc/sensor 0775 system system
