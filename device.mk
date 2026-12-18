@@ -63,6 +63,10 @@ PRODUCT_PACKAGES += \
     audio.r_submix.default \
     audio.usb.default
 
+# The KitKat USB HAL puts dump in Pie's get_microphones slot.
+# Select Pie's USB HAL before libhardware tries audio.usb.hawaii.
+PRODUCT_PROPERTY_OVERRIDES += ro.hardware.audio.usb=default
+
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_configuration.xml \
     frameworks/av/services/audiopolicy/config/a2dp_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/a2dp_audio_policy_configuration.xml \
