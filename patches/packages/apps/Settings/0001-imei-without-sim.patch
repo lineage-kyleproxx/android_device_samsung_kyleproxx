@@ -1,0 +1,69 @@
+From b5154ac32d11321033cc71cbe75b7555b7e5661b Mon Sep 17 00:00:00 2001
+From: kyleproxx contributors <noreply@github.com>
+Date: Fri, 18 Dec 2026 18:00:21 +0100
+Subject: [PATCH] Settings: Read GSM IMEI and software version without a SIM
+
+Query both values by slot as the summary already does for IMEI. Skip digit formatting for missing values so the dialog can show its existing fallback.
+---
+ .../imei/ImeiInfoDialogController.java        | 10 ++++----
+ .../imei/ImeiInfoDialogControllerTest.java    | 23 +++++++++++++++++++
+ 2 files changed, 27 insertions(+), 6 deletions(-)
+
+diff --git a/src/com/android/settings/deviceinfo/imei/ImeiInfoDialogController.java b/src/com/android/settings/deviceinfo/imei/ImeiInfoDialogController.java
+index d745115..f9440ee 100644
+--- a/src/com/android/settings/deviceinfo/imei/ImeiInfoDialogController.java
++++ b/src/com/android/settings/deviceinfo/imei/ImeiInfoDialogController.java
+@@ -54,5 +54,5 @@ public class ImeiInfoDialogController {
+ 
+     private static CharSequence getTextAsDigits(CharSequence text) {
+-        if (TextUtils.isDigitsOnly(text)) {
++        if (!TextUtils.isEmpty(text) && TextUtils.isDigitsOnly(text)) {
+             final Spannable spannable = new SpannableStringBuilder(text);
+             final TtsSpan span = new TtsSpan.DigitsBuilder(text.toString()).build();
+@@ -116,11 +116,9 @@ public class ImeiInfoDialogController {
+ 
+     private void updateDialogForGsmPhone() {
++        // Both identifiers belong to the modem slot, even without an active SIM.
+         mDialog.setText(ID_IMEI_VALUE,
+-                mSubscriptionInfo != null ?
+-                getTextAsDigits(mTelephonyManager.getImei(mSlotId)) : "");
++                getTextAsDigits(mTelephonyManager.getImei(mSlotId)));
+         mDialog.setText(ID_IMEI_SV_VALUE,
+-                mSubscriptionInfo != null ?
+-                getTextAsDigits(mTelephonyManager.
+-                        getDeviceSoftwareVersion(mSlotId)) : "");
++                getTextAsDigits(mTelephonyManager.getDeviceSoftwareVersion(mSlotId)));
+         // device is not CDMA, do not display CDMA features
+         mDialog.removeViewFromScreen(ID_CDMA_SETTINGS);
+diff --git a/tests/robotests/src/com/android/settings/deviceinfo/imei/ImeiInfoDialogControllerTest.java b/tests/robotests/src/com/android/settings/deviceinfo/imei/ImeiInfoDialogControllerTest.java
+index 658a60a..eca3222 100644
+--- a/tests/robotests/src/com/android/settings/deviceinfo/imei/ImeiInfoDialogControllerTest.java
++++ b/tests/robotests/src/com/android/settings/deviceinfo/imei/ImeiInfoDialogControllerTest.java
+@@ -119,4 +119,27 @@ public class ImeiInfoDialogControllerTest {
+     }
+ 
++    @Test
++    public void populateImeiInfo_gsmWithoutSim_queriesBothSlotIdentifiers() {
++        ReflectionHelpers.setField(mController, "mSubscriptionInfo", null);
++        when(mTelephonyManager.getPhoneType()).thenReturn(TelephonyManager.PHONE_TYPE_GSM);
++
++        mController.populateImeiInfo();
++
++        verify(mTelephonyManager).getImei(0);
++        verify(mTelephonyManager).getDeviceSoftwareVersion(0);
++    }
++
++    @Test
++    public void populateImeiInfo_gsmUnavailableIdentifiers_allowsDialogFallback() {
++        when(mTelephonyManager.getPhoneType()).thenReturn(TelephonyManager.PHONE_TYPE_GSM);
++        when(mTelephonyManager.getImei(0)).thenReturn(null);
++        when(mTelephonyManager.getDeviceSoftwareVersion(0)).thenReturn("");
++
++        mController.populateImeiInfo();
++
++        verify(mDialog).setText(ID_IMEI_VALUE, null);
++        verify(mDialog).setText(ID_IMEI_SV_VALUE, "");
++    }
++
+     @Test
+     public void populateImeinfo_gsm_shouldSetImeiAndRemoveCdmaSettings() {

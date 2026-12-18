@@ -18,6 +18,7 @@ system/core
 frameworks/native
 frameworks/av
 hardware/samsung
+packages/apps/Settings
 vendor/lineage
 kernel/samsung/kyleproxx
 "
