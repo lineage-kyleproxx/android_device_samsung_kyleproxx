@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home (1), Back (2), Menu (4) and volume rocker (64). -->
+    <integer name="config_deviceHardwareKeys">71</integer>
+
+    <!-- No dedicated app switch key. Hold Home to open Recents. -->
+    <integer name="config_longPressOnHomeBehavior">2</integer>
+</resources>
