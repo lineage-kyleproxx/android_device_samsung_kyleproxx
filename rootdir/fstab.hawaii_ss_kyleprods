@@ -17,4 +17,5 @@
 /devices/platform/sdhci.0/mmc_host/mmc2*            auto                vfat    defaults                                                                        voldmanaged=sdcard1:auto,encryptable=userdata
 
 # ZRAM (256 MB)
-/dev/block/zram0                                    none                swap    defaults                                                                        zramsize=268435456
+# Pie defaults to zero. A negative value skips the absent max_comp_streams node.
+/dev/block/zram0                                    none                swap    defaults                                                                        zramsize=268435456,max_comp_streams=-1

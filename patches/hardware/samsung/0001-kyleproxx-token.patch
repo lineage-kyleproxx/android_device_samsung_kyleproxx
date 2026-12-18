@@ -1,0 +1,42 @@
+From fcdf4112293983da56d7ae19b4c924d37765c24b Mon Sep 17 00:00:00 2001
+From: kyleproxx contributors <noreply@github.com>
+Date: Fri, 18 Dec 2026 12:51:36 +0100
+Subject: [PATCH] ril: Match the KYLEPRO request token layout on kyleproxx
+
+Keep the original RequestInfo pointer for async completion and cancellation. The blob reads a SIM id where Pie normally stores pCI, rejecting even device identity and baseband queries.
+---
+ ril/libril/ril.cpp        | 3 +++
+ ril/libril/ril_internal.h | 5 +++++
+ 2 files changed, 8 insertions(+)
+
+diff --git a/ril/libril/ril.cpp b/ril/libril/ril.cpp
+index c80806c..31abd87 100644
+--- a/ril/libril/ril.cpp
++++ b/ril/libril/ril.cpp
+@@ -253,4 +253,7 @@ addRequestToList(int serial, int slotId, int request) {
+ 
+     pRI->token = serial;
++#ifdef KYLEPROXX_SAMSUNG_RIL_H
++    pRI->brcmSimId = 1;  // Single-SIM KYLEPRO uses one-based IDs.
++#endif
+     pRI->pCI = pCI;
+     pRI->socket_id = socket_id;
+diff --git a/ril/libril/ril_internal.h b/ril/libril/ril_internal.h
+index 350791b..3fcada7 100644
+--- a/ril/libril/ril_internal.h
++++ b/ril/libril/ril_internal.h
+@@ -18,4 +18,6 @@
+ #define ANDROID_RIL_INTERNAL_H
+ 
++#include <telephony/ril.h>
++
+ namespace android {
+ 
+@@ -72,4 +74,7 @@ extern "C" const char * requestToString(int request);
+ typedef struct RequestInfo {
+     int32_t token;      //this is not RIL_Token
++#ifdef KYLEPROXX_SAMSUNG_RIL_H
++    int32_t brcmSimId;  // KYLEPRO reads SIM at +4 and cancelled at +16 on ARM32.
++#endif
+     CommandInfo *pCI;
+     struct RequestInfo *p_next;

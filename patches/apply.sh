@@ -17,6 +17,7 @@ bionic
 system/core
 frameworks/native
 frameworks/av
+hardware/samsung
 vendor/lineage
 kernel/samsung/kyleproxx
 "
