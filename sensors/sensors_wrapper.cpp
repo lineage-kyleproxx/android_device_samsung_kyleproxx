@@ -36,6 +36,7 @@ constexpr int32_t kDefaultMaxDelayUs = 200000;
 
 std::once_flag gLoadOnce;
 sensors_module_t* gVendorModule = nullptr;
+std::mutex gListLock;
 std::vector<sensor_t> gSensorList;
 
 struct wrapper_device {
@@ -112,6 +113,13 @@ void loadVendorHal() {
         dlclose(handle);
         return;
     }
+}
+
+// The stock module initially advertises only proximity. Its poll device
+// constructor appends the three Bosch sensors during open().
+void cacheSensorList() {
+    std::lock_guard<std::mutex> l(gListLock);
+    if (!gSensorList.empty()) return;
 
     sensor_t const* list = nullptr;
     int count = gVendorModule->get_sensors_list(gVendorModule, &list);
@@ -195,6 +203,7 @@ int open_sensors(const hw_module_t* module, const char* id, hw_device_t** device
         return ret != 0 ? ret : -ENODEV;
     }
 
+    cacheSensorList();
     wrapper_device* w = new wrapper_device();
     memset(&w->device, 0, sizeof(w->device));
     w->vendor = reinterpret_cast<sensors_poll_device_t*>(vendorDevice);
@@ -214,8 +223,8 @@ int open_sensors(const hw_module_t* module, const char* id, hw_device_t** device
 }
 
 int get_sensors_list(sensors_module_t* /* module */, sensor_t const** list) {
-    std::call_once(gLoadOnce, loadVendorHal);
-    *list = gSensorList.data();
+    std::lock_guard<std::mutex> l(gListLock);
+    *list = gSensorList.empty() ? nullptr : gSensorList.data();
     return static_cast<int>(gSensorList.size());
 }
 
