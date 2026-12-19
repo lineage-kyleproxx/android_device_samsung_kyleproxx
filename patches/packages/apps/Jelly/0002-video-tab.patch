@@ -1,0 +1,113 @@
+From a59d81a7957ce591827dcf8501fc8ea4b5c8d773 Mon Sep 17 00:00:00 2001
+From: kyleproxx contributors <noreply@github.com>
+Date: Sat, 19 Dec 2026 20:23:17 +0100
+Subject: [PATCH] Jelly: Offer an accelerated tab for WebView video on
+ kyleproxx
+
+---
+ .../main/java/org/lineageos/jelly/MainActivity.java | 13 +++++++++++++
+ .../java/org/lineageos/jelly/utils/IntentUtils.java |  1 +
+ .../java/org/lineageos/jelly/utils/TabUtils.java    |  6 ++++++
+ app/src/main/res/menu/menu_main.xml                 |  5 +++++
+ app/src/main/res/values/strings.xml                 |  1 +
+ 5 files changed, 26 insertions(+)
+
+diff --git a/app/src/main/java/org/lineageos/jelly/MainActivity.java b/app/src/main/java/org/lineageos/jelly/MainActivity.java
+index 143cbb6..470134a 100644
+--- a/app/src/main/java/org/lineageos/jelly/MainActivity.java
++++ b/app/src/main/java/org/lineageos/jelly/MainActivity.java
+@@ -153,6 +153,11 @@ public class MainActivity extends WebViewExtActivity implements
+     protected void onCreate(Bundle savedInstanceState) {
+         super.onCreate(savedInstanceState);
+ 
++        // WebView video needs an accelerated window. Keep ordinary pages on
++        // the software path and choose the window mode before attaching views.
++        if (getIntent().getBooleanExtra(IntentUtils.EXTRA_VIDEO_TAB, false)) {
++            getWindow().addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
++        }
+         setContentView(R.layout.activity_main);
+ 
+         Toolbar toolbar = findViewById(R.id.toolbar);
+@@ -370,6 +375,11 @@ public class MainActivity extends WebViewExtActivity implements
+                     R.attr.actionOverflowMenuStyle, 0);
+             popupMenu.inflate(R.menu.menu_main);
+ 
++            String page = mWebView.getUrl();
++            popupMenu.getMenu().findItem(R.id.video_tab).setVisible(
++                    !getIntent().getBooleanExtra(IntentUtils.EXTRA_VIDEO_TAB, false)
++                    && page != null && (URLUtil.isHttpsUrl(page) || URLUtil.isHttpUrl(page)));
++
+             MenuItem desktopMode = popupMenu.getMenu().findItem(R.id.desktop_mode);
+             desktopMode.setTitle(getString(isDesktop ?
+                     R.string.menu_mobile_mode : R.string.menu_desktop_mode));
+@@ -410,6 +420,9 @@ public class MainActivity extends WebViewExtActivity implements
+                     case R.id.menu_settings:
+                         startActivity(new Intent(this, SettingsActivity.class));
+                         break;
++                    case R.id.video_tab:
++                        TabUtils.openInNewTab(this, page, mWebView.isIncognito(), true);
++                        break;
+                     case R.id.desktop_mode:
+                         mWebView.setDesktopMode(!isDesktop);
+                         desktopMode.setTitle(getString(isDesktop ?
+diff --git a/app/src/main/java/org/lineageos/jelly/utils/IntentUtils.java b/app/src/main/java/org/lineageos/jelly/utils/IntentUtils.java
+index 024057f..23c154d 100644
+--- a/app/src/main/java/org/lineageos/jelly/utils/IntentUtils.java
++++ b/app/src/main/java/org/lineageos/jelly/utils/IntentUtils.java
+@@ -16,6 +16,7 @@
+ package org.lineageos.jelly.utils;
+ 
+ public final class IntentUtils {
++    public static final String EXTRA_VIDEO_TAB = "org.lineageos.jelly.VIDEO_TAB";
+     public static final String EXTRA_DESKTOP_MODE = "extra_desktop_mode";
+     public static final String EXTRA_INCOGNITO = "extra_incognito";
+     public static final String EXTRA_URL = "extra_url";
+diff --git a/app/src/main/java/org/lineageos/jelly/utils/TabUtils.java b/app/src/main/java/org/lineageos/jelly/utils/TabUtils.java
+index 291005b..80d72c4 100644
+--- a/app/src/main/java/org/lineageos/jelly/utils/TabUtils.java
++++ b/app/src/main/java/org/lineageos/jelly/utils/TabUtils.java
+@@ -23,7 +23,13 @@ import org.lineageos.jelly.MainActivity;
+ 
+ public final class TabUtils {
+     public static void openInNewTab(Context context, String url, boolean incognito) {
++        openInNewTab(context, url, incognito, false);
++    }
++
++    public static void openInNewTab(Context context, String url, boolean incognito,
++            boolean videoTab) {
+         Intent intent = new Intent(context, MainActivity.class);
++        intent.putExtra(IntentUtils.EXTRA_VIDEO_TAB, videoTab);
+         if (url != null && !url.isEmpty()) {
+             intent.setData(Uri.parse(url));
+         }
+diff --git a/app/src/main/res/menu/menu_main.xml b/app/src/main/res/menu/menu_main.xml
+index 887d286..75f7cc6 100644
+--- a/app/src/main/res/menu/menu_main.xml
++++ b/app/src/main/res/menu/menu_main.xml
+@@ -60,6 +60,11 @@
+         android:icon="@drawable/ic_shortcut"
+         android:title="@string/menu_shortcut"
+         app:showAsAction="never" />
++    <item
++        android:id="@+id/video_tab"
++        android:icon="@drawable/ic_new_tab"
++        android:title="@string/menu_video_tab"
++        app:showAsAction="never" />
+     <item
+         android:id="@+id/desktop_mode"
+         android:icon="@drawable/ic_desktop"
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 6f30738..dc0b6e8 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -39,6 +39,7 @@
+     <!-- Menu action: open selected link in a new tab -->
+     <string name="menu_in_new_tab">Open in new tab</string>
+     <!-- Menu action: enable desktop mode -->
++    <string name="menu_video_tab">Open in accelerated tab</string>
+     <string name="menu_desktop_mode">Switch to desktop site</string>
+     <!-- Menu action: enable phone mode -->
+     <string name="menu_mobile_mode">Switch to mobile site</string>
+-- 
+2.56.1
+
