@@ -27,6 +27,8 @@
 #include <hardware/hardware.h>
 #include <log/log.h>
 
+#include "Recording.h"
+
 namespace {
 
 constexpr char kVendorHalPath[] = "/system/vendor/lib/hw/camera.hawaii.so";
@@ -132,6 +134,10 @@ void* cookie(const callback_set& cb, void* user) {
 camera_memory_t* cb_get_memory(int fd, size_t buf_size, unsigned int num_bufs, void* user) {
     callback_set cb = currentCallbacks();
     if (cb.get_memory == nullptr) return nullptr;
+    if (recording::starting && fd == -1 && buf_size == sizeof(recording::Descriptor) &&
+        num_bufs == 1) {
+        return recording::allocate(recording::starting);
+    }
     return cb.get_memory(fd, buf_size, num_bufs, cookie(cb, user));
 }
 
@@ -144,14 +150,6 @@ void cb_data(int32_t msg_type, const camera_memory_t* data, unsigned int index,
              camera_frame_metadata_t* metadata, void* user) {
     callback_set cb = currentCallbacks();
     if (cb.data != nullptr) cb.data(msg_type, data, index, metadata, cookie(cb, user));
-}
-
-void cb_data_timestamp(int64_t timestamp, int32_t msg_type, const camera_memory_t* data,
-                       unsigned int index, void* user) {
-    callback_set cb = currentCallbacks();
-    if (cb.data_timestamp != nullptr) {
-        cb.data_timestamp(timestamp, msg_type, data, index, cookie(cb, user));
-    }
 }
 
 // Per-device state: our copy of the HAL's ops table, so set_callbacks and
@@ -177,15 +175,56 @@ wrapped_device* findDevice(camera_device_t* dev) {
     return nullptr;
 }
 
-// Stock metadata contains a vendor-specific 8-byte descriptor. Pie's
-// software encoder needs image data. Decline metadata so CameraSource
-// retries with VIDEO_BUFFER_MODE_DATA_CALLBACK_YUV.
+// Pie gets planar frames. Only the vendor side uses metadata: the stock
+// library logs DISABLED but returns ENOSYS when asked for raw callbacks.
 int wrapper_store_metadata(camera_device_t* dev, int enable) {
     if (enable) return -EINVAL;
     wrapped_device* w = findDevice(dev);
-    if (w == nullptr) return -ENODEV;
+    if (!w) return -ENODEV;
     auto store = w->real_ops->store_meta_data_in_buffers;
-    return store ? store(dev, 0) : 0;
+    return store ? store(dev, 1) : -ENOSYS;
+}
+
+int wrapper_start_recording(camera_device_t* dev) {
+    wrapped_device* w = findDevice(dev);
+    if (!w) return -ENODEV;
+    if (!w->real_ops->start_recording || !w->real_ops->release_recording_frame)
+        return -ENOSYS;
+    recording::starting = dev;
+    int status = w->real_ops->start_recording(dev);
+    recording::starting = nullptr;
+    return status;
+}
+
+void wrapper_release_frame(camera_device_t* dev, const void* opaque) {
+    auto slot = recording::take(dev, opaque);
+    wrapped_device* w = findDevice(dev);
+    if (slot && w) w->real_ops->release_recording_frame(dev, &slot->desc);
+}
+
+void cb_data_timestamp(int64_t timestamp, int32_t msg_type, const camera_memory_t* data,
+                       unsigned int index, void* user) {
+    callback_set cb = currentCallbacks();
+    void* target = cookie(cb, user);
+    if (msg_type != CAMERA_MSG_VIDEO_FRAME) {
+        if (cb.data_timestamp) cb.data_timestamp(timestamp, msg_type, data, index, target);
+        return;
+    }
+    auto slot = recording::find(data);
+    if (!slot) {
+        ALOGE("Unknown video descriptor, dropping frame");
+        return;
+    }
+    auto image = index == 0 && cb.data_timestamp
+            ? recording::copyFrame(*slot, cb.get_memory, target) : nullptr;
+    if (!image) {
+        wrapped_device* w = findDevice(slot->dev);
+        if (w && slot->desc.frame)
+            w->real_ops->release_recording_frame(slot->dev, &slot->desc);
+        return;
+    }
+    recording::publish(*slot);
+    cb.data_timestamp(timestamp, msg_type, image, 0, target);
 }
 
 void wrapper_set_callbacks(struct camera_device* dev, camera_notify_callback notify_cb,
@@ -243,6 +282,8 @@ int wrapper_open(const hw_module_t* /* module */, const char* id, hw_device_t** 
     w->ops = *dev->ops;
     w->ops.set_callbacks = wrapper_set_callbacks;
     w->ops.store_meta_data_in_buffers = wrapper_store_metadata;
+    w->ops.start_recording = wrapper_start_recording;
+    w->ops.release_recording_frame = wrapper_release_frame;
     w->real_close = dev->common.close;
 
     {
