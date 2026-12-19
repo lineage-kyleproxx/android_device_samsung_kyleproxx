@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#define LOG_TAG "BrcmOMXPlugin"
 #include "BrcmOMXPlugin.h"
 
 #include <dlfcn.h>
@@ -49,8 +50,18 @@ BrcmOMXPlugin::BrcmOMXPlugin()
             (GetRolesOfComponentFunc)dlsym(
                     mLibHandle, "OMX_GetRolesOfComponent");
 
-        (*mInit)();
-
+        if (!mInit || !mDeinit || !mComponentNameEnum || !mGetHandle ||
+                !mFreeHandle || !mGetRolesOfComponentHandle) {
+            ALOGE("Incomplete libBrcmOMX_Core interface");
+        } else {
+            OMX_ERRORTYPE err = mInit();
+            if (err == OMX_ErrorNone) return;
+            ALOGE("OMX_Init failed: %#x", static_cast<unsigned>(err));
+        }
+        dlclose(mLibHandle);
+        mLibHandle = NULL;
+    } else {
+        ALOGE("Cannot load libBrcmOMX_Core: %s", dlerror());
     }
 }
 
@@ -72,10 +83,14 @@ OMX_ERRORTYPE BrcmOMXPlugin::makeComponentInstance(
         return OMX_ErrorUndefined;
     }
 
-    return (*mGetHandle)(
+    OMX_ERRORTYPE err = mGetHandle(
             reinterpret_cast<OMX_HANDLETYPE *>(component),
             const_cast<char *>(name),
             appData, const_cast<OMX_CALLBACKTYPE *>(callbacks));
+    if (err != OMX_ErrorNone) {
+        ALOGE("OMX_GetHandle(%s) failed: %#x", name, static_cast<unsigned>(err));
+    }
+    return err;
 }
 
 OMX_ERRORTYPE BrcmOMXPlugin::destroyComponentInstance(
@@ -95,7 +110,13 @@ OMX_ERRORTYPE BrcmOMXPlugin::enumerateComponents(
         return OMX_ErrorUndefined;
     }
 
-    return (*mComponentNameEnum)(name, size, index);
+    OMX_ERRORTYPE err = mComponentNameEnum(name, size, index);
+    if (err == OMX_ErrorNone) {
+        ALOGI("Discovered %s", name);
+    } else if (index == 0) {
+        ALOGE("No components, enumeration returned %#x", static_cast<unsigned>(err));
+    }
+    return err;
 }
 
 OMX_ERRORTYPE BrcmOMXPlugin::getRolesOfComponent(

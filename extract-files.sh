@@ -50,6 +50,12 @@ setup_vendor "$DEVICE" "$VENDOR" "$LINEAGE_ROOT" false "$CLEAN_VENDOR"
 
 extract "$MY_DIR"/proprietary-files.txt "$SRC" "$SECTION"
 
+# The KitKat OMX registry discovers libOMX.* filenames with scandir().
+OMX_CORE="$LINEAGE_ROOT/vendor/$VENDOR/$DEVICE/proprietary/vendor/lib/libBrcmOMX_Core.so"
+if [ -f "$OMX_CORE" ]; then
+    python3 "$MY_DIR/libstagefrighthw/fix-omx-path.py" "$OMX_CORE"
+fi
+
 # glgps: keep its state under /data/gps and find its certificate in /vendor
 GLCONFIG="$LINEAGE_ROOT"/vendor/"$VENDOR"/"$DEVICE"/proprietary/vendor/etc/gps/glconfig.xml
 sed -i \
