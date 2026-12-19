@@ -17,7 +17,8 @@ struct Stack {
 static Stack* stack_manager_get_interface() { return &stack; }
 static bool osi_property_get_bool(const char*, bool) { return debug; }
 static int calls, writes, power, offset, status, flags = 1;
-static int audioWrites, failAt;
+static int audioWrites, failAt, audioValue;
+static bool app;
 static bool malformed, drop;
 static void (*late)(tBTM_VSC_CMPL*);
 
@@ -48,7 +49,9 @@ static void BTM_VendorSpecificCommand(uint16_t op, uint8_t len, uint8_t* p,
             case 1: assert(p[2] == 2); break;
             case 5:
                 assert(power && len == 4 && p[3] == 0);
-                assert(p[2] == (++audioWrites == 2 ? 0x2c : 0x2e));
+                ++audioWrites;
+                audioValue = p[2];
+                if (!app) assert(p[2] == (audioWrites == 2 ? 0x2c : 0x2e));
                 if (audioWrites == failAt) reply[0] = 1;
                 break;
             case 9: assert(p[2] == 1); break;
@@ -104,6 +107,24 @@ int main() {
     assert(reports("listen:97600", "I2S failed") && !power && audioWrites == 3);
     audioWrites = failAt = 0;
     assert(reports("listen:97600", "test complete") && !power && audioWrites == 3);
+    app = true;
+    auto control = kyle_fm::interface.control;
+    assert(control(2) < 0 && control(97601) < 0 && !power);
+    power = 1;
+    assert(control(97600) < 0 && !control(0) && power);
+    power = 0;
+    flags = 2;
+    assert(control(97600) < 0 && !power);
+    flags = 1;
+    assert(control(97600) == 72 && power && offset == 33600 && audioValue == 46);
+    assert(reports("listen:97600", "busy") && power);
+    assert(!control(2) && audioValue == 44);
+    assert(!control(1) && audioValue == 46);
+    assert(control(87500) == 72 && offset == 23500);
+    assert(control(108000) == 72 && offset == 44000);
+    failAt = audioWrites + 1;
+    assert(control(2) < 0);
+    assert(!control(0) && !power && audioValue == 46);
     drop = true;
     assert(reports("probe", "timeout"));
     assert(reports("probe", "busy"));

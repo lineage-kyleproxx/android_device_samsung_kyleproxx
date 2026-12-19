@@ -1,0 +1,110 @@
+From b5d37efaab6228bddbd3c8ff2a54ce57695be1ae Mon Sep 17 00:00:00 2001
+From: kyleproxx contributors <noreply@github.com>
+Date: Sat, 19 Dec 2026 19:54:04 +0100
+Subject: [PATCH] Bluetooth: Expose serialized BCM4330 tuner sessions for
+ kyleproxx
+
+---
+ btif/src/bluetooth.cc |  6 ++++++
+ btif/src/kyle_fm.h    | 45 +++++++++++++++++++++++++++++++++++++------
+ 2 files changed, 45 insertions(+), 6 deletions(-)
+
+diff --git a/btif/src/bluetooth.cc b/btif/src/bluetooth.cc
+index 194bcb4..b317538 100644
+--- a/btif/src/bluetooth.cc
++++ b/btif/src/bluetooth.cc
+@@ -175,6 +175,9 @@ static int enable(bool start_restricted) {
+ static int disable(void) {
+   if (!interface_ready()) return BT_STATUS_NOT_READY;
+ 
++#ifdef KYLEPROXX_FM_DIAGNOSTICS
++  kyle_fm::control(0);
++#endif
+   stack_manager_get_interface()->shut_down_stack_async();
+   return BT_STATUS_SUCCESS;
+ }
+@@ -357,6 +360,9 @@ static const void* get_profile_interface(const char* profile_id) {
+   /* sanity check */
+   if (!interface_ready()) return NULL;
+ 
++#ifdef KYLEPROXX_FM_DIAGNOSTICS
++  if (!strcmp(profile_id, "kyleproxx_fm")) return &kyle_fm::interface;
++#endif
+   /* check for supported profile interfaces */
+   if (is_profile(profile_id, BT_PROFILE_HANDSFREE_ID))
+     return bluetooth::headset::GetInterface();
+diff --git a/btif/src/kyle_fm.h b/btif/src/kyle_fm.h
+index 8e7a7f9..c35eefd 100644
+--- a/btif/src/kyle_fm.h
++++ b/btif/src/kyle_fm.h
+@@ -80,9 +80,11 @@ static int command(int fd, uint8_t reg, unsigned width, int value = -1) {
+   return x.result;
+ }
+ 
+-static bool tune(int fd, int khz) {
+-  if (command(fd, kPower, 1, 1) < 0) return false;
+-  std::this_thread::sleep_for(std::chrono::milliseconds(100));
++static bool tune(int fd, int khz, bool start = true, int* signal = nullptr) {
++  if (start) {
++    if (command(fd, kPower, 1, 1) < 0) return false;
++    std::this_thread::sleep_for(std::chrono::milliseconds(100));
++  }
+   if (command(fd, kBand, 1, 2) < 0 || command(fd, kFlags, 2) < 0 ||
+       command(fd, kFrequency, 2, khz - 64000) < 0 ||
+       command(fd, kMode, 1, 1) < 0) return false;
+@@ -95,7 +97,8 @@ static bool tune(int fd, int khz) {
+     if (offset != khz - 64000) return false;
+     int rssi = command(fd, kRssi, 1);
+     if (rssi < 0) return false;
+-    dprintf(fd, "FM: tuned=%d kHz RSSI_raw=%d\n", khz, rssi);
++    if (signal) *signal = rssi;
++    else dprintf(fd, "FM: tuned=%d kHz RSSI_raw=%d\n", khz, rssi);
+     return true;
+   }
+   return false;
+@@ -115,10 +118,40 @@ static bool listen(int fd) {
+   return command(fd, audio, 2, muted) == 0 && enabled;
+ }
+ 
++static std::mutex session;
++static bool owned;
++
++// Called only through the Bluetooth process. Values in kHz return raw RSSI.
++// Negative values are errors. Never take over an already powered receiver.
++static int control(int value) {
++  std::lock_guard<std::mutex> guard(session);
++  if (value == 0) {
++    if (!owned) return 0;
++    command(-1, 5, 2, 0x2e);
++    int status = command(-1, kPower, 1, 0);
++    owned = false;
++    return status;
++  }
++  if (value == 1 || value == 2)
++    return owned ? command(-1, 5, 2, value == 1 ? 0x2e : 0x2c) : -1;
++  if (value < 87500 || value > 108000 || value % 100) return -1;
++  if (!owned && command(-1, kPower, 1) != 0) return -1;
++  int signal = -1;
++  if (!tune(-1, value, !owned, &signal) ||
++      (!owned && command(-1, 5, 2, 0x2e) != 0)) {
++    if (!owned) command(-1, kPower, 1, 0);
++    return -1;
++  }
++  owned = true;
++  return signal;
++}
++
++struct Interface { int (*control)(int); };
++static const Interface interface = {control};
++
+ static void run(int fd, const char* arg) {
+-  static std::mutex session;
+   std::unique_lock<std::mutex> guard(session, std::try_to_lock);
+-  if (!guard.owns_lock() || !osi_property_get_bool("ro.debuggable", false)) {
++  if (!guard.owns_lock() || owned || !osi_property_get_bool("ro.debuggable", false)) {
+     dprintf(fd, "FM: busy or disabled\n");
+     return;
+   }
+-- 
+2.56.1
+

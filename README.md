@@ -15,7 +15,7 @@ GT-S7580 (kylepro) and GT-S7582 (kyleprods). Android 9, non-Treble, 32-bit binde
 | Touch | IST3032 |
 | Shipped | Android 4.2.2 |
 
-See [FM receiver diagnostics](fm/README.md) for the experimental tuner test.
+See [LineageOS FM Radio](fm/README.md) for headset playback and tuner diagnostics.
 
 ## Repositories
 

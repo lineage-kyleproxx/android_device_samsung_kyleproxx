@@ -21,7 +21,7 @@ cc_library_shared {
     relative_install_path: "hw",
     vendor: true,
     srcs: ["audio_hw_wrapper.c"],
-    shared_libs: ["libdl", "liblog"],
+    shared_libs: ["libdl", "liblog", "libtinyalsa"],
     header_libs: ["libhardware_headers", "libaudio_system_headers"],
     cflags: ["-Wall", "-Werror"],
 }

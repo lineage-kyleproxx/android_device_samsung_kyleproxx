@@ -265,5 +265,7 @@ PRODUCT_PROPERTY_OVERRIDES += \
     ro.com.google.locationfeatures=1 \
     ro.com.google.networklocation=1
 
+PRODUCT_PACKAGES += FMRadio
+
 # Wired FM bring-up on eng and userdebug builds only.
 PRODUCT_PACKAGES_DEBUG += kyle-fm-listen tinymix

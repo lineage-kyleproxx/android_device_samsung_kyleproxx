@@ -19,6 +19,8 @@ system/bt
 frameworks/native
 frameworks/av
 hardware/samsung
+packages/apps/Bluetooth
+packages/apps/FMRadio
 packages/apps/Settings
 packages/apps/Jelly
 packages/apps/Recorder

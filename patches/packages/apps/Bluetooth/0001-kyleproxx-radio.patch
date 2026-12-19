@@ -1,0 +1,208 @@
+From deac53c49348ee303f6f84b2636e700556d782d4 Mon Sep 17 00:00:00 2001
+From: kyleproxx contributors <noreply@github.com>
+Date: Sat, 19 Dec 2026 19:54:04 +0100
+Subject: [PATCH] Bluetooth: Bind the kyleproxx tuner to the system FM service
+
+---
+ Android.mk                                    |   1 +
+ AndroidManifest.xml                           |   3 +
+ ...oid_bluetooth_btservice_AdapterService.cpp |   9 ++
+ .../bluetooth/btservice/AdapterService.java   |   1 +
+ .../bluetooth/btservice/KyleFmService.java    | 126 ++++++++++++++++++
+ 5 files changed, 140 insertions(+)
+ create mode 100644 src/com/android/bluetooth/btservice/KyleFmService.java
+
+diff --git a/Android.mk b/Android.mk
+index 5d3db9a..fd21ed2 100644
+--- a/Android.mk
++++ b/Android.mk
+@@ -20,6 +20,7 @@ LOCAL_USE_AAPT2 := true
+ LOCAL_JNI_SHARED_LIBRARIES := libbluetooth_jni
+ LOCAL_JAVA_LIBRARIES := javax.obex telephony-common services.net
+ LOCAL_STATIC_JAVA_LIBRARIES := \
++        kyle-fm-interface \
+         com.android.vcard \
+         bluetooth.mapsapi \
+         sap-api-java-static \
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index b24064f..0dd6524 100644
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -81,6 +81,9 @@
+         android:directBootAware="true"
+         android:defaultToDeviceProtectedStorage="true">
+         <uses-library android:name="javax.obex" />
++        <service android:name=".btservice.KyleFmService"
++            android:permission="android.permission.BLUETOOTH_PRIVILEGED"
++            android:process="@string/process" android:exported="true" />
+         <provider android:name=".opp.BluetoothOppProvider"
+             android:authorities="com.android.bluetooth.opp"
+             android:exported="true"
+diff --git a/jni/com_android_bluetooth_btservice_AdapterService.cpp b/jni/com_android_bluetooth_btservice_AdapterService.cpp
+index 8faf670..944c558 100644
+--- a/jni/com_android_bluetooth_btservice_AdapterService.cpp
++++ b/jni/com_android_bluetooth_btservice_AdapterService.cpp
+@@ -1218,7 +1218,16 @@ static void interopDatabaseAddNative(JNIEnv* env, jobject obj, int feature,
+   env->ReleaseByteArrayElements(address, addr, 0);
+ }
+ 
++static jint kyleFmNative(JNIEnv*, jobject, jint value) {
++  struct Interface { int (*control)(int); };
++  if (!sBluetoothInterface) return -1;
++  const auto* fm = static_cast<const Interface*>(
++      sBluetoothInterface->get_profile_interface("kyleproxx_fm"));
++  return fm ? fm->control(value) : -1;
++}
++
+ static JNINativeMethod sMethods[] = {
++    {"kyleFmNative", "(I)I", (void*)kyleFmNative},
+     /* name, signature, funcPtr */
+     {"classInitNative", "()V", (void*)classInitNative},
+     {"initNative", "(Z)Z", (void*)initNative},
+diff --git a/src/com/android/bluetooth/btservice/AdapterService.java b/src/com/android/bluetooth/btservice/AdapterService.java
+index a14f8d6..086844f 100644
+--- a/src/com/android/bluetooth/btservice/AdapterService.java
++++ b/src/com/android/bluetooth/btservice/AdapterService.java
+@@ -2620,6 +2620,7 @@ public class AdapterService extends Service {
+ 
+     private native void alarmFiredNative();
+ 
++    native int kyleFmNative(int value);
+     private native void dumpNative(FileDescriptor fd, String[] arguments);
+ 
+     private native byte[] dumpMetricsNative();
+diff --git a/src/com/android/bluetooth/btservice/KyleFmService.java b/src/com/android/bluetooth/btservice/KyleFmService.java
+new file mode 100644
+index 0000000..8a888a6
+--- /dev/null
++++ b/src/com/android/bluetooth/btservice/KyleFmService.java
+@@ -0,0 +1,126 @@
++// SPDX-License-Identifier: Apache-2.0
++package com.android.bluetooth.btservice;
++
++import android.app.Service;
++import android.bluetooth.BluetoothAdapter;
++import android.content.BroadcastReceiver;
++import android.content.Context;
++import android.content.Intent;
++import android.content.IntentFilter;
++import android.media.AudioManager;
++import android.media.AudioSystem;
++import android.os.Binder;
++import android.os.IBinder;
++import android.os.Process;
++import org.lineageos.kylefm.IKyleFm;
++
++/** Keep UART access inside the running Bluetooth stack. */
++public final class KyleFmService extends Service {
++    private AudioManager audio;
++    private boolean bound;
++    private boolean active;
++    private boolean playing;
++    private int level;
++    private int lastMusic;
++
++    private final IKyleFm.Stub binder = new IKyleFm.Stub() {
++        @Override public int control(int value) {
++            if (Binder.getCallingUid() != Process.SYSTEM_UID) throw new SecurityException();
++            long token = Binder.clearCallingIdentity();
++            try {
++                return execute(value);
++            } finally {
++                Binder.restoreCallingIdentity(token);
++            }
++        }
++    };
++
++    private int music() {
++        return audio.getStreamVolume(AudioManager.STREAM_MUSIC);
++    }
++
++    private boolean route(int volume) {
++        return AudioSystem.setParameters("kyle_fm=" + volume) == 0;
++    }
++
++    private synchronized int execute(int value) {
++        if (!bound && value != IKyleFm.OFF) return -1;
++        AdapterService bt = AdapterService.getAdapterService();
++        if (value == IKyleFm.OFF || bt == null || !bt.isEnabled()
++                || !audio.isWiredHeadsetOn() || audio.getMode() != AudioManager.MODE_NORMAL) {
++            if (active) {
++                route(0);
++                if (bt != null) bt.kyleFmNative(IKyleFm.OFF);
++            }
++            active = playing = false;
++            return value == IKyleFm.OFF ? 0 : -1;
++        }
++        if (value == IKyleFm.MUTE || value == IKyleFm.PLAY) {
++            if (!active) return -1;
++            playing = value == IKyleFm.PLAY;
++            if (!playing || music() == 0) {
++                int status = bt.kyleFmNative(IKyleFm.MUTE);
++                route(0);
++                return status;
++            }
++            if (route(level) && bt.kyleFmNative(IKyleFm.PLAY) == 0) return 0;
++            execute(IKyleFm.OFF);
++            return -1;
++        }
++        if (value < 87500 || value > 108000 || value % 100 != 0) return -1;
++        int rssi = bt.kyleFmNative(value);
++        if (rssi >= 0 && !active) {
++            active = true;
++            lastMusic = music();
++            level = 1; // Start at the level verified on the GT-S7580.
++        }
++        return rssi;
++    }
++
++    private final BroadcastReceiver changes = new BroadcastReceiver() {
++        @Override public void onReceive(Context context, Intent intent) {
++            synchronized (KyleFmService.this) {
++                if (!active) return;
++                String action = intent.getAction();
++                if (BluetoothAdapter.ACTION_STATE_CHANGED.equals(action)) {
++                    if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)
++                            != BluetoothAdapter.STATE_ON) execute(IKyleFm.OFF);
++                } else if (Intent.ACTION_HEADSET_PLUG.equals(action)) {
++                    if (intent.getIntExtra("state", 0) == 0) execute(IKyleFm.OFF);
++                } else if (intent.getIntExtra(AudioManager.EXTRA_VOLUME_STREAM_TYPE, -1)
++                        == AudioManager.STREAM_MUSIC) {
++                    int current = music();
++                    level = Math.max(1, Math.min(14, level + current - lastMusic));
++                    lastMusic = current;
++                    if (playing) execute(IKyleFm.PLAY);
++                }
++            }
++        }
++    };
++
++    @Override public void onCreate() {
++        super.onCreate();
++        audio = getSystemService(AudioManager.class);
++        IntentFilter filter = new IntentFilter(Intent.ACTION_HEADSET_PLUG);
++        filter.addAction(BluetoothAdapter.ACTION_STATE_CHANGED);
++        filter.addAction(AudioManager.VOLUME_CHANGED_ACTION);
++        registerReceiver(changes, filter);
++    }
++
++    @Override public synchronized IBinder onBind(Intent intent) {
++        bound = true;
++        return binder;
++    }
++
++    @Override public synchronized boolean onUnbind(Intent intent) {
++        bound = false;
++        execute(IKyleFm.OFF);
++        return false;
++    }
++
++    @Override public void onDestroy() {
++        unregisterReceiver(changes);
++        execute(IKyleFm.OFF);
++        super.onDestroy();
++    }
++}
+-- 
+2.56.1
+

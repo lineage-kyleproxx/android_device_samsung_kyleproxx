@@ -39,6 +39,7 @@
 #include <string.h>
 
 #include <hardware/audio.h>
+#include "fm_route.h"
 #include <hardware/hardware.h>
 #include <log/log.h>
 
@@ -249,6 +250,11 @@ static int adev_get_mic_mute(const struct audio_hw_device *d, bool *state) {
 }
 
 static int adev_set_parameters(struct audio_hw_device *d, const char *kv_pairs) {
+    if (!strncmp(kv_pairs, "kyle_fm=", 8)) {
+        const char *v = kv_pairs + 8;
+        if (!*v || strlen(v) > 2 || strspn(v, "0123456789") != strlen(v)) return -EINVAL;
+        return fm_route(atoi(v));
+    }
     return REAL_DEV(d)->set_parameters(REAL_DEV(d), kv_pairs);
 }
 
