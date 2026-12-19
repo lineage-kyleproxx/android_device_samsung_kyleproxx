@@ -1,0 +1,46 @@
+From 7d8ecb892b4d7efdcc28f9aedf9ae70cbaffe03a Mon Sep 17 00:00:00 2001
+From: kyleproxx contributors <noreply@github.com>
+Date: Sat, 19 Dec 2026 11:14:07 +0100
+Subject: [PATCH] Recorder: Scan converted voice recordings into MediaStore
+
+---
+ .../lineageos/recorder/sounds/SoundRecorderService.java  | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/app/src/main/java/org/lineageos/recorder/sounds/SoundRecorderService.java b/app/src/main/java/org/lineageos/recorder/sounds/SoundRecorderService.java
+index 9872caf..f9806e8 100644
+--- a/app/src/main/java/org/lineageos/recorder/sounds/SoundRecorderService.java
++++ b/app/src/main/java/org/lineageos/recorder/sounds/SoundRecorderService.java
+@@ -27,6 +27,7 @@ import android.content.IntentFilter;
+ import android.media.AudioFormat;
+ import android.media.AudioRecord;
+ import android.media.MediaRecorder;
++import android.media.MediaScannerConnection;
+ import android.os.Build;
+ import android.os.Environment;
+ import android.os.IBinder;
+@@ -81,7 +82,7 @@ public class SoundRecorderService extends Service {
+     private Thread mRecordThread;
+     private Thread mVisualizerThread;
+     private byte[] mData;
+-    private RecorderStatus mStatus = RecorderStatus.STOPPED;
++    private volatile RecorderStatus mStatus = RecorderStatus.STOPPED;
+     private NotificationManager mNotificationManager;
+     private final BroadcastReceiver mShutdownReceiver = new BroadcastReceiver() {
+         @Override
+@@ -198,6 +199,12 @@ public class SoundRecorderService extends Service {
+ 
+         mOutFilePath = mFilePath.replace(EXTENSION, PcmConverter.WAV_EXTENSION);
+         PcmConverter.convertToWave(mOutFilePath, BUFFER_SIZE);
++        // Voice recordings are public music files. Publish them to MediaStore
++        // just as the screen recorder does for video.
++        if (new File(mOutFilePath).length() > 44) {
++            MediaScannerConnection.scanFile(this, new String[]{mOutFilePath},
++                    new String[]{"audio/wav"}, null);
++        }
+         File oldFile = new File(mFilePath);
+         if (oldFile.exists()) {
+             //noinspection ResultOfMethodCallIgnored
+-- 
+2.56.1
+

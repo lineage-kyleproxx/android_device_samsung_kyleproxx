@@ -19,6 +19,8 @@ frameworks/native
 frameworks/av
 hardware/samsung
 packages/apps/Settings
+packages/apps/Jelly
+packages/apps/Recorder
 vendor/lineage
 kernel/samsung/kyleproxx
 "
