@@ -177,6 +177,17 @@ wrapped_device* findDevice(camera_device_t* dev) {
     return nullptr;
 }
 
+// Stock metadata contains a vendor-specific 8-byte descriptor. Pie's
+// software encoder needs image data. Decline metadata so CameraSource
+// retries with VIDEO_BUFFER_MODE_DATA_CALLBACK_YUV.
+int wrapper_store_metadata(camera_device_t* dev, int enable) {
+    if (enable) return -EINVAL;
+    wrapped_device* w = findDevice(dev);
+    if (w == nullptr) return -ENODEV;
+    auto store = w->real_ops->store_meta_data_in_buffers;
+    return store ? store(dev, 0) : 0;
+}
+
 void wrapper_set_callbacks(struct camera_device* dev, camera_notify_callback notify_cb,
                            camera_data_callback data_cb,
                            camera_data_timestamp_callback data_cb_timestamp,
@@ -231,6 +242,7 @@ int wrapper_open(const hw_module_t* /* module */, const char* id, hw_device_t** 
     w->real_ops = dev->ops;
     w->ops = *dev->ops;
     w->ops.set_callbacks = wrapper_set_callbacks;
+    w->ops.store_meta_data_in_buffers = wrapper_store_metadata;
     w->real_close = dev->common.close;
 
     {
