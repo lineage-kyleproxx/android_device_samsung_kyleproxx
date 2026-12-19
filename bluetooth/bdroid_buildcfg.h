@@ -17,6 +17,7 @@
 #ifndef _BDROID_BUILDCFG_H
 #define _BDROID_BUILDCFG_H
 
+#define KYLEPROXX_FM_DIAGNOSTICS 1
 #define BTM_DEF_LOCAL_NAME "GT-S758x"
 
 #endif

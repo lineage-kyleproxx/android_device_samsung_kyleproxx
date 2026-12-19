@@ -1,0 +1,187 @@
+From f118b0b6aef4aa656aa9dddd2d15e71130cb2872 Mon Sep 17 00:00:00 2001
+From: kyleproxx contributors <noreply@github.com>
+Date: Sat, 19 Dec 2026 11:33:04 +0100
+Subject: [PATCH] Bluetooth: Add debug-only BCM4330 FM tuner tests for
+ kyleproxx
+
+---
+ btif/src/bluetooth.cc |  13 ++++
+ btif/src/kyle_fm.h    | 135 ++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 148 insertions(+)
+ create mode 100644 btif/src/kyle_fm.h
+
+diff --git a/btif/src/bluetooth.cc b/btif/src/bluetooth.cc
+index fa695e3..194bcb4 100644
+--- a/btif/src/bluetooth.cc
++++ b/btif/src/bluetooth.cc
+@@ -70,6 +70,12 @@
+ #include "osi/include/osi.h"
+ #include "osi/include/wakelock.h"
+ #include "stack_manager.h"
++#include "bt_target.h"
++#ifdef KYLEPROXX_FM_DIAGNOSTICS
++#include "btm_api.h"
++#include "osi/include/properties.h"
++#include "kyle_fm.h"
++#endif
+ 
+ /* Test interface includes */
+ #include "mca_api.h"
+@@ -316,6 +322,13 @@ static int read_energy_info() {
+ }
+ 
+ static void dump(int fd, const char** arguments) {
++#ifdef KYLEPROXX_FM_DIAGNOSTICS
++  if (arguments && arguments[0] &&
++      !strncmp(arguments[0], kyle_fm::kPrefix, sizeof(kyle_fm::kPrefix) - 1)) {
++    kyle_fm::run(fd, arguments[0] + sizeof(kyle_fm::kPrefix) - 1);
++    return;
++  }
++#endif
+   btif_debug_conn_dump(fd);
+   btif_debug_bond_event_dump(fd);
+   btif_debug_a2dp_dump(fd);
+diff --git a/btif/src/kyle_fm.h b/btif/src/kyle_fm.h
+new file mode 100644
+index 0000000..6685629
+--- /dev/null
++++ b/btif/src/kyle_fm.h
+@@ -0,0 +1,135 @@
++// SPDX-License-Identifier: Apache-2.0
++// BCM4330 receiver bring-up. Only the Bluetooth stack owns the UART.
++#pragma once
++#include <chrono>
++#include <condition_variable>
++#include <cstdint>
++#include <cstdio>
++#include <cstring>
++#include <mutex>
++#include <thread>
++
++namespace kyle_fm {
++constexpr uint16_t kOpcode = 0xfc15;
++constexpr char kPrefix[] = "--kyle-fm=";
++constexpr uint8_t kPower = 0, kBand = 1, kMode = 9, kFrequency = 10,
++                  kRssi = 15, kFlags = 18;
++
++struct Exchange {
++  std::mutex lock;
++  std::condition_variable cv;
++  bool pending = false;
++  uint8_t reg = 0;
++  unsigned bytes = 0;
++  int result = -1;
++};
++
++// One outstanding transaction. Never reuse its slot after a timeout until
++// the controller replies. A late completion must not access the caller's fd.
++static Exchange& exchange() {
++  static Exchange slot;
++  return slot;
++}
++
++static void complete(tBTM_VSC_CMPL* event) {
++  auto& x = exchange();
++  std::lock_guard<std::mutex> guard(x.lock);
++  if (!x.pending) return;
++  x.result = -1;
++  if (event && event->opcode == kOpcode && event->p_param_buf && event->param_len) {
++    auto p = event->p_param_buf;
++    if (p[0]) {
++      x.result = -1000 - p[0];
++    } else if (event->param_len == 3 + x.bytes && p[1] == x.reg &&
++               p[2] == (x.bytes != 0)) {
++      x.result = x.bytes ? p[3] : 0;
++      if (x.bytes == 2) x.result |= p[4] << 8;
++    }
++  }
++  x.pending = false;
++  x.cv.notify_one();
++}
++
++static int command(int fd, uint8_t reg, unsigned width, int value = -1) {
++  const bool read = value < 0;
++  auto& x = exchange();
++  std::unique_lock<std::mutex> guard(x.lock);
++  if (x.pending || !stack_manager_get_interface()->get_stack_is_running()) {
++    dprintf(fd, "FM: busy or Bluetooth off\n");
++    return -1;
++  }
++  x.pending = true;
++  x.reg = reg;
++  x.bytes = read ? width : 0;
++  uint8_t packet[] = {reg, static_cast<uint8_t>(read),
++                      read ? static_cast<uint8_t>(width) : static_cast<uint8_t>(value),
++                      static_cast<uint8_t>(read ? 0 : value >> 8)};
++  guard.unlock();
++  BTM_VendorSpecificCommand(kOpcode, static_cast<uint8_t>(read ? 3 : 2 + width),
++                            packet, complete);
++  guard.lock();
++  if (!x.cv.wait_for(guard, std::chrono::milliseconds(750),
++                     [&x] { return !x.pending; })) {
++    dprintf(fd, "FM: timeout reg=0x%02x\n", reg);
++    return -1;
++  }
++  if (x.result <= -1000)
++    dprintf(fd, "FM: reg=0x%02x HCI status=0x%02x\n", reg, -1000 - x.result);
++  else if (x.result < 0)
++    dprintf(fd, "FM: malformed reply reg=0x%02x\n", reg);
++  return x.result;
++}
++
++static bool tune(int fd, int khz) {
++  if (command(fd, kPower, 1, 1) < 0) return false;
++  std::this_thread::sleep_for(std::chrono::milliseconds(100));
++  if (command(fd, kBand, 1, 2) < 0 || command(fd, kFlags, 2) < 0 ||
++      command(fd, kFrequency, 2, khz - 64000) < 0 ||
++      command(fd, kMode, 1, 1) < 0) return false;
++  for (int i = 0; i < 15; ++i) {
++    std::this_thread::sleep_for(std::chrono::milliseconds(40));
++    int flags = command(fd, kFlags, 2);
++    if (flags < 0 || (flags & 2)) return false;
++    if (!(flags & 1)) continue;
++    int offset = command(fd, kFrequency, 2);
++    if (offset != khz - 64000) return false;
++    int rssi = command(fd, kRssi, 1);
++    if (rssi < 0) return false;
++    dprintf(fd, "FM: tuned=%d kHz RSSI_raw=%d\n", khz, rssi);
++    return true;
++  }
++  return false;
++}
++
++static void run(int fd, const char* arg) {
++  static std::mutex session;
++  std::unique_lock<std::mutex> guard(session, std::try_to_lock);
++  if (!guard.owns_lock() || !osi_property_get_bool("ro.debuggable", false)) {
++    dprintf(fd, "FM: busy or disabled\n");
++    return;
++  }
++  const bool probe = !strcmp(arg, "probe");
++  int khz = 0;
++  if (!probe) {
++    size_t len = strspn(arg, "0123456789");
++    if (len == 5 || len == 6) {
++      for (size_t i = 0; i < len; ++i) khz = khz * 10 + arg[i] - '0';
++    }
++    if (arg[len] || khz < 87500 || khz > 108000 || khz % 100) {
++      dprintf(fd, "FM: use probe or 87500..108000 kHz in 100 kHz steps\n");
++      return;
++    }
++  }
++  int power = command(fd, kPower, 1);
++  if (power < 0) return;
++  dprintf(fd, "FM: power=0x%02x\n", power);
++  if (probe || power != 0) return;
++  bool tuned = tune(fd, khz);
++  // Only test an idle receiver. Leave Bluetooth and its firmware running.
++  if (command(fd, kPower, 1, 0) < 0) {
++    dprintf(fd, "FM: power-off unconfirmed, cycle Bluetooth\n");
++  } else {
++    dprintf(fd, "FM: %s, receiver off\n", tuned ? "test complete" : "tune failed");
++  }
++}
++}  // namespace kyle_fm
+-- 
+2.56.1
+

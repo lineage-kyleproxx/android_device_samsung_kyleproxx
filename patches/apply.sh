@@ -15,6 +15,7 @@ TOP="${ANDROID_BUILD_TOP:-$(cd "$PATCHES_DIR/../../../.." && pwd)}"
 PROJECTS="
 bionic
 system/core
+system/bt
 frameworks/native
 frameworks/av
 hardware/samsung
