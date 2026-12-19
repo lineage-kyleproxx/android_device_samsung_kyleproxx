@@ -17,6 +17,7 @@ struct Stack {
 static Stack* stack_manager_get_interface() { return &stack; }
 static bool osi_property_get_bool(const char*, bool) { return debug; }
 static int calls, writes, power, offset, status, flags = 1;
+static int audioWrites, failAt;
 static bool malformed, drop;
 static void (*late)(tBTM_VSC_CMPL*);
 
@@ -45,6 +46,11 @@ static void BTM_VendorSpecificCommand(uint16_t op, uint8_t len, uint8_t* p,
         switch (p[0]) {
             case 0: power = p[2]; break;
             case 1: assert(p[2] == 2); break;
+            case 5:
+                assert(power && len == 4 && p[3] == 0);
+                assert(p[2] == (++audioWrites == 2 ? 0x2c : 0x2e));
+                if (audioWrites == failAt) reply[0] = 1;
+                break;
             case 9: assert(p[2] == 1); break;
             case 10: assert(len == 4); offset = p[2] | (p[3] << 8); break;
             default: assert(false);
@@ -68,7 +74,7 @@ static bool reports(const char* arg, const char* expected) {
 }
 
 int main() {
-    for (auto bad : {"", "87400", "108100", "87501", "89900x", "-90100"})
+    for (auto bad : {"", "listen:", "listen:probe", "listen:97601", "87400", "108100", "87501", "89900x", "-90100"})
         assert(reports(bad, "use probe"));
     debug = false;
     assert(reports("probe", "disabled"));
@@ -92,6 +98,12 @@ int main() {
     assert(offset == 0x5fb4 && power == 0);
     flags = 2;
     assert(reports("108000", "tune failed") && !power);
+    assert(reports("listen:97600", "tune failed") && !power && !audioWrites);
+    flags = 1;
+    failAt = 2;
+    assert(reports("listen:97600", "I2S failed") && !power && audioWrites == 3);
+    audioWrites = failAt = 0;
+    assert(reports("listen:97600", "test complete") && !power && audioWrites == 3);
     drop = true;
     assert(reports("probe", "timeout"));
     assert(reports("probe", "busy"));

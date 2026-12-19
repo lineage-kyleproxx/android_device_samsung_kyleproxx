@@ -1,7 +1,7 @@
 # GT-S7580 FM receiver bring-up
 
-The current milestone is a silent receiver test on the BCM4330. No FM app,
-audio routing, scanning, or RDS is enabled. The generic Lineage Broadcom FM
+The BCM4330 supports silent tuning tests and an experimental two-second
+headset test. There is no FM app, scanning, or RDS yet. The generic Lineage Broadcom FM
 backend expects /dev/radio0, which this device tree does not provide.
 
 The device patch in patches/system/bt adds an explicit Bluetooth diagnostic.
@@ -39,12 +39,36 @@ does not establish reception. No sound is expected. On a timeout or
 unconfirmed shutdown, cycle Bluetooth before retrying. Check Bluetooth
 pairing and playback again after testing.
 
+## Experimental wired audio
+
+On the GT-S7580 the known 97.6 MHz station returned 177 versus 165–167 at
+87.7, 94.5 and 105.5 MHz. These are single samples. Listen for recognizable
+program audio to verify reception.
+
+Use a new eng or userdebug image with both Bluetooth patches. Enable Bluetooth,
+stop calls and media, and connect wired headphones. Keep the earpieces away
+from your ears initially. The actual loudness at FM level 1 is unknown.
+
+    adb root
+    adb wait-for-device
+    adb shell kyle-fm-listen 97600
+    adb shell dumpsys bluetooth_manager --kyle-fm=probe | findstr /C:"FM:"
+
+The helper requires an idle FM route already set to the headset. It requests
+level 1 of 14 and restores the previous level after disabling the route.
+The stack requests I2S output for two seconds after tuning, then mutes and
+powers down. Check for receiver off, route off and power=0x00. A successful
+command confirms controller replies only. Report sound, static or silence
+along with all FM lines. If interrupted, check tinymix FM-SWT and use
+adb shell tinymix FM-SWT 0 if still On. Cycle Bluetooth if power-off fails.
+
 ## Host regression test
 
 From the patched Android source root, run
 
     g++ -std=c++14 -Wall -Wextra -Werror -pthread -Isystem/bt/btif/src device/samsung/kyleproxx/fm/probe_test.cpp -o /tmp/kyle-fm-test
     /tmp/kyle-fm-test
+    sh device/samsung/kyleproxx/fm/listen_test.sh
 
 The test supplies simulated command completions and checks input validation,
 read-only probes, busy receivers, tuning, cleanup, and late responses.

@@ -1,0 +1,70 @@
+From 1e8ebe417ac23cb45ec54cacf44b2ec21430a3a2 Mon Sep 17 00:00:00 2001
+From: kyleproxx contributors <noreply@github.com>
+Date: Sat, 19 Dec 2026 19:22:05 +0100
+Subject: [PATCH] Bluetooth: Allow a bounded BCM4330 I2S listening diagnostic
+
+---
+ btif/src/kyle_fm.h | 22 ++++++++++++++++++++--
+ 1 file changed, 20 insertions(+), 2 deletions(-)
+
+diff --git a/btif/src/kyle_fm.h b/btif/src/kyle_fm.h
+index 6685629..8e7a7f9 100644
+--- a/btif/src/kyle_fm.h
++++ b/btif/src/kyle_fm.h
+@@ -101,6 +101,20 @@ static bool tune(int fd, int khz) {
+   return false;
+ }
+ 
++// BCM4330 audio control, 50 us de-emphasis, L/R enabled, I2S only.
++// CAPH supplies the headset route and volume separately.
++static bool listen(int fd) {
++  constexpr uint8_t audio = 0x05;
++  constexpr int i2s = 0x002c, muted = i2s | 2;
++  if (command(fd, audio, 2, muted) < 0) return false;
++  bool enabled = command(fd, audio, 2, i2s) == 0;
++  if (enabled) {
++    dprintf(fd, "FM: I2S enabled for 2 seconds\n");
++    std::this_thread::sleep_for(std::chrono::seconds(2));
++  }
++  return command(fd, audio, 2, muted) == 0 && enabled;
++}
++
+ static void run(int fd, const char* arg) {
+   static std::mutex session;
+   std::unique_lock<std::mutex> guard(session, std::try_to_lock);
+@@ -109,6 +123,8 @@ static void run(int fd, const char* arg) {
+     return;
+   }
+   const bool probe = !strcmp(arg, "probe");
++  const bool playback = !strncmp(arg, "listen:", 7);
++  if (playback) arg += 7;
+   int khz = 0;
+   if (!probe) {
+     size_t len = strspn(arg, "0123456789");
+@@ -116,7 +132,7 @@ static void run(int fd, const char* arg) {
+       for (size_t i = 0; i < len; ++i) khz = khz * 10 + arg[i] - '0';
+     }
+     if (arg[len] || khz < 87500 || khz > 108000 || khz % 100) {
+-      dprintf(fd, "FM: use probe or 87500..108000 kHz in 100 kHz steps\n");
++      dprintf(fd, "FM: use probe, [listen:]87500..108000 kHz in 100 kHz steps\n");
+       return;
+     }
+   }
+@@ -125,11 +141,13 @@ static void run(int fd, const char* arg) {
+   dprintf(fd, "FM: power=0x%02x\n", power);
+   if (probe || power != 0) return;
+   bool tuned = tune(fd, khz);
++  const bool audio_failed = tuned && playback && !listen(fd);
+   // Only test an idle receiver. Leave Bluetooth and its firmware running.
+   if (command(fd, kPower, 1, 0) < 0) {
+     dprintf(fd, "FM: power-off unconfirmed, cycle Bluetooth\n");
+   } else {
+-    dprintf(fd, "FM: %s, receiver off\n", tuned ? "test complete" : "tune failed");
++    dprintf(fd, "FM: %s, receiver off\n", audio_failed ? "I2S failed" :
++            (tuned ? "test complete" : "tune failed"));
+   }
+ }
+ }  // namespace kyle_fm
+-- 
+2.56.1
+
