@@ -1,5 +1,0 @@
-// SPDX-License-Identifier: Apache-2.0
-sh_binary {
-    name: "kyle-fm-listen",
-    src: "listen.sh",
-}
