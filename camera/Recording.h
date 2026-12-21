@@ -88,7 +88,9 @@ static camera_memory_t* copyFrame(Slot& slot, camera_request_memory alloc, void*
     }
     Image src;
     memcpy(&src, slot.desc.frame + 24, sizeof(src));
-    if (src.format != 0x32315559 || !src.pixels || !src.width || !src.height ||
+    constexpr uint32_t yu12 = 0x32315559;
+    constexpr uint32_t nv21 = 0x3132564e;
+    if ((src.format != yu12 && src.format != nv21) || !src.pixels || !src.width || !src.height ||
         ((src.width | src.height) & 1) || src.width > 1280 || src.height > 960) {
         ALOGE("Unexpected recording frame %ux%u format %#x", src.width, src.height, src.format);
         return nullptr;
@@ -99,7 +101,22 @@ static camera_memory_t* copyFrame(Slot& slot, camera_request_memory alloc, void*
         if (slot.image) ALOGI("Recording YU12 %ux%u, %zu bytes", src.width, src.height, bytes);
     }
     if (!slot.image || !slot.image->data || slot.image->size != bytes) return nullptr;
-    memcpy(slot.image->data, src.pixels, bytes);
+    if (src.format == yu12) {
+        memcpy(slot.image->data, src.pixels, bytes);
+    } else {
+        // Hawaii reports video-frame-format=yuv420p even when the descriptor
+        // contains NV21. Keep Y and split interleaved VU into planar U then V.
+        const size_t ySize = src.width * src.height;
+        auto* dst = static_cast<uint8_t*>(slot.image->data);
+        memcpy(dst, src.pixels, ySize);
+        const auto* vu = src.pixels + ySize;
+        auto* u = dst + ySize;
+        auto* v = u + ySize / 4;
+        for (size_t i = 0; i < ySize / 4; ++i) {
+            v[i] = vu[2 * i];
+            u[i] = vu[2 * i + 1];
+        }
+    }
     return slot.image;
 }
 

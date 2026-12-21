@@ -81,6 +81,19 @@ int main() {
             wrapper_release_frame(&dev, delivered->data);
             assert(releases == before + 3 + i);
         }
+        // Reuse the same slot with the NV21 descriptor observed at 720p.
+        const size_t ySize = width * height;
+        for (size_t i = 0; i < pixels.size(); ++i) pixels[i] = i % 251;
+        send(0x3132564e);
+        assert(delivered && delivered->size == pixels.size());
+        const auto* out = static_cast<const uint8_t*>(delivered->data);
+        assert(!memcmp(out, pixels.data(), ySize));
+        for (size_t i = 0; i < ySize / 4; ++i) {
+            assert(out[ySize + i] == pixels[ySize + 2 * i + 1]);
+            assert(out[ySize + ySize / 4 + i] == pixels[ySize + 2 * i]);
+        }
+        wrapper_release_frame(&dev, delivered->data);
+        assert(releases == before + 13);
         vendor->release(vendor);
         assert(recording::slots.empty() && allocations == frees);
     }
