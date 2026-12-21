@@ -1,0 +1,26 @@
+From 48459dac138e446b5504e300a581ecf74298a82a Mon Sep 17 00:00:00 2001
+From: kyleproxx contributors <noreply@github.com>
+Date: Mon, 21 Dec 2026 10:55:46 +0100
+Subject: [PATCH] Bluetooth: Gate KyleFmService with the existing audio routing
+ permission
+
+---
+ AndroidManifest.xml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index 0dd6524..8471acf 100644
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -82,7 +82,7 @@
+         android:defaultToDeviceProtectedStorage="true">
+         <uses-library android:name="javax.obex" />
+         <service android:name=".btservice.KyleFmService"
+-            android:permission="android.permission.BLUETOOTH_PRIVILEGED"
++            android:permission="android.permission.MODIFY_AUDIO_ROUTING"
+             android:process="@string/process" android:exported="true" />
+         <provider android:name=".opp.BluetoothOppProvider"
+             android:authorities="com.android.bluetooth.opp"
+-- 
+2.56.1
+
