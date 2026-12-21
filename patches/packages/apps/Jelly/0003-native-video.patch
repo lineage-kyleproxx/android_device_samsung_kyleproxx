@@ -1,0 +1,219 @@
+From 88b374983fcb416ea5f25913e4f23ec01b3dd3a8 Mon Sep 17 00:00:00 2001
+From: kyleproxx contributors <noreply@github.com>
+Date: Mon, 21 Dec 2026 19:43:16 +0100
+Subject: [PATCH] Jelly: Play direct video streams outside the Hawaii WebView
+ compositor
+
+---
+ app/src/main/AndroidManifest.xml              |  5 +
+ .../org/lineageos/jelly/MainActivity.java     |  9 +-
+ .../org/lineageos/jelly/VideoActivity.java    | 99 +++++++++++++++++++
+ .../lineageos/jelly/utils/IntentUtils.java    |  1 -
+ .../org/lineageos/jelly/utils/TabUtils.java   |  6 --
+ app/src/main/res/values/strings.xml           |  4 +-
+ 6 files changed, 109 insertions(+), 15 deletions(-)
+ create mode 100644 app/src/main/java/org/lineageos/jelly/VideoActivity.java
+
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 97d90da..2334fbd 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -34,6 +34,11 @@
+         android:supportsRtl="true"
+         android:theme="@style/AppTheme">
+ 
++        <activity
++            android:name="org.lineageos.jelly.VideoActivity"
++            android:exported="false"
++            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
++
+         <activity
+             android:name="org.lineageos.jelly.MainActivity"
+             android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize"
+diff --git a/app/src/main/java/org/lineageos/jelly/MainActivity.java b/app/src/main/java/org/lineageos/jelly/MainActivity.java
+index 470134a..0b1db8c 100644
+--- a/app/src/main/java/org/lineageos/jelly/MainActivity.java
++++ b/app/src/main/java/org/lineageos/jelly/MainActivity.java
+@@ -153,11 +153,6 @@ public class MainActivity extends WebViewExtActivity implements
+     protected void onCreate(Bundle savedInstanceState) {
+         super.onCreate(savedInstanceState);
+ 
+-        // WebView video needs an accelerated window. Keep ordinary pages on
+-        // the software path and choose the window mode before attaching views.
+-        if (getIntent().getBooleanExtra(IntentUtils.EXTRA_VIDEO_TAB, false)) {
+-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
+-        }
+         setContentView(R.layout.activity_main);
+ 
+         Toolbar toolbar = findViewById(R.id.toolbar);
+@@ -377,7 +372,7 @@ public class MainActivity extends WebViewExtActivity implements
+ 
+             String page = mWebView.getUrl();
+             popupMenu.getMenu().findItem(R.id.video_tab).setVisible(
+-                    !getIntent().getBooleanExtra(IntentUtils.EXTRA_VIDEO_TAB, false)
++                    !mWebView.isIncognito()
+                     && page != null && (URLUtil.isHttpsUrl(page) || URLUtil.isHttpUrl(page)));
+ 
+             MenuItem desktopMode = popupMenu.getMenu().findItem(R.id.desktop_mode);
+@@ -421,7 +416,7 @@ public class MainActivity extends WebViewExtActivity implements
+                         startActivity(new Intent(this, SettingsActivity.class));
+                         break;
+                     case R.id.video_tab:
+-                        TabUtils.openInNewTab(this, page, mWebView.isIncognito(), true);
++                        VideoActivity.open(this, mWebView);
+                         break;
+                     case R.id.desktop_mode:
+                         mWebView.setDesktopMode(!isDesktop);
+diff --git a/app/src/main/java/org/lineageos/jelly/VideoActivity.java b/app/src/main/java/org/lineageos/jelly/VideoActivity.java
+new file mode 100644
+index 0000000..15d17cd
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/jelly/VideoActivity.java
+@@ -0,0 +1,99 @@
++// SPDX-License-Identifier: Apache-2.0
++package org.lineageos.jelly;
++
++import android.app.Activity;
++import android.content.Intent;
++import android.net.Uri;
++import android.os.Bundle;
++import android.view.Gravity;
++import android.webkit.WebView;
++import android.widget.FrameLayout;
++import android.widget.MediaController;
++import android.widget.Toast;
++import android.widget.VideoView;
++
++import org.json.JSONException;
++import org.json.JSONTokener;
++
++/** Keep WebView software-rendered and present direct streams on a separate SurfaceView. */
++public final class VideoActivity extends Activity {
++    private static final String FIND_VIDEO =
++            "(() => {"
++            + "const videos = Array.from(document.querySelectorAll('video'));"
++            + "videos.sort((a,b) => Number(a.paused)-Number(b.paused));"
++            + "for (const v of videos) {"
++            + "const urls = [v.currentSrc, v.src, ...Array.from(v.querySelectorAll('source'), s=>s.src)];"
++            + "for (const url of urls) if (url && /^https?:[/][/]/i.test(url)) {"
++            + "v.pause(); return url; } } return null; })()";
++
++    static void open(Activity activity, WebView view) {
++        String page = view.getUrl();
++        if (page == null) return;
++        view.evaluateJavascript(FIND_VIDEO, result -> {
++            if (activity.isFinishing() || activity.isDestroyed() || !page.equals(view.getUrl())) return;
++            Uri uri = parseSource(result);
++            if (uri == null) {
++                Toast.makeText(activity, R.string.video_unavailable, Toast.LENGTH_SHORT).show();
++                return;
++            }
++            activity.startActivity(new Intent(activity, VideoActivity.class).setData(uri));
++        });
++    }
++
++    private static Uri parseSource(String result) {
++        if (result == null || result.length() > 16384) return null;
++        try {
++            Object value = new JSONTokener(result).nextValue();
++            if (!(value instanceof String)) return null;
++            Uri uri = Uri.parse((String) value);
++            if (!"https".equals(uri.getScheme()) && !"http".equals(uri.getScheme())) return null;
++            if (uri.getHost() == null || uri.getHost().isEmpty() || uri.getUserInfo() != null) return null;
++            return uri;
++        } catch (JSONException e) {
++            return null;
++        }
++    }
++
++    private VideoView video;
++    private int position;
++
++    @Override
++    protected void onCreate(Bundle state) {
++        super.onCreate(state);
++        if (state != null) position = state.getInt("position");
++        FrameLayout root = new FrameLayout(this);
++        video = new VideoView(this);
++        root.addView(video, new FrameLayout.LayoutParams(
++                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT,
++                Gravity.CENTER));
++        setContentView(root);
++        video.setMediaController(new MediaController(this));
++        video.setOnErrorListener((player, what, extra) -> {
++            Toast.makeText(this, R.string.video_failed, Toast.LENGTH_SHORT).show();
++            finish();
++            return true;
++        });
++        video.setOnCompletionListener(player -> finish());
++        video.setVideoURI(getIntent().getData());
++        video.start();
++    }
++
++    @Override
++    protected void onPause() {
++        position = video.getCurrentPosition();
++        video.pause();
++        super.onPause();
++    }
++
++    @Override
++    protected void onResume() {
++        super.onResume();
++        if (position > 0) video.seekTo(position);
++    }
++
++    @Override
++    protected void onSaveInstanceState(Bundle state) {
++        state.putInt("position", video.isPlaying() ? video.getCurrentPosition() : position);
++        super.onSaveInstanceState(state);
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/jelly/utils/IntentUtils.java b/app/src/main/java/org/lineageos/jelly/utils/IntentUtils.java
+index 23c154d..024057f 100644
+--- a/app/src/main/java/org/lineageos/jelly/utils/IntentUtils.java
++++ b/app/src/main/java/org/lineageos/jelly/utils/IntentUtils.java
+@@ -16,7 +16,6 @@
+ package org.lineageos.jelly.utils;
+ 
+ public final class IntentUtils {
+-    public static final String EXTRA_VIDEO_TAB = "org.lineageos.jelly.VIDEO_TAB";
+     public static final String EXTRA_DESKTOP_MODE = "extra_desktop_mode";
+     public static final String EXTRA_INCOGNITO = "extra_incognito";
+     public static final String EXTRA_URL = "extra_url";
+diff --git a/app/src/main/java/org/lineageos/jelly/utils/TabUtils.java b/app/src/main/java/org/lineageos/jelly/utils/TabUtils.java
+index 80d72c4..291005b 100644
+--- a/app/src/main/java/org/lineageos/jelly/utils/TabUtils.java
++++ b/app/src/main/java/org/lineageos/jelly/utils/TabUtils.java
+@@ -23,13 +23,7 @@ import org.lineageos.jelly.MainActivity;
+ 
+ public final class TabUtils {
+     public static void openInNewTab(Context context, String url, boolean incognito) {
+-        openInNewTab(context, url, incognito, false);
+-    }
+-
+-    public static void openInNewTab(Context context, String url, boolean incognito,
+-            boolean videoTab) {
+         Intent intent = new Intent(context, MainActivity.class);
+-        intent.putExtra(IntentUtils.EXTRA_VIDEO_TAB, videoTab);
+         if (url != null && !url.isEmpty()) {
+             intent.setData(Uri.parse(url));
+         }
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index dc0b6e8..2ee8724 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -39,7 +39,9 @@
+     <!-- Menu action: open selected link in a new tab -->
+     <string name="menu_in_new_tab">Open in new tab</string>
+     <!-- Menu action: enable desktop mode -->
+-    <string name="menu_video_tab">Open in accelerated tab</string>
++    <string name="menu_video_tab">Play page video</string>
++    <string name="video_unavailable">No direct video found on this page.</string>
++    <string name="video_failed">Android could not play this video.</string>
+     <string name="menu_desktop_mode">Switch to desktop site</string>
+     <!-- Menu action: enable phone mode -->
+     <string name="menu_mobile_mode">Switch to mobile site</string>
+-- 
+2.56.1
+
