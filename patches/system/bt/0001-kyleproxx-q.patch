@@ -1,22 +1,16 @@
-From f118b0b6aef4aa656aa9dddd2d15e71130cb2872 Mon Sep 17 00:00:00 2001
 From: kyleproxx contributors <noreply@github.com>
-Date: Sat, 19 Dec 2026 11:33:04 +0100
-Subject: [PATCH] Bluetooth: Add debug-only BCM4330 FM tuner tests for
- kyleproxx
+Subject: [PATCH] kyleproxx: Expose BCM4330 wired radio via the Bluetooth stack
+
+Rebased for LineageOS 17.1 from the kyleproxx Pie series.
 
 ---
- btif/src/bluetooth.cc |  13 ++++
- btif/src/kyle_fm.h    | 135 ++++++++++++++++++++++++++++++++++++++++++
- 2 files changed, 148 insertions(+)
- create mode 100644 btif/src/kyle_fm.h
-
 diff --git a/btif/src/bluetooth.cc b/btif/src/bluetooth.cc
-index fa695e3..194bcb4 100644
+index 30985ded3cd4cd9a4fda401f1201688b84d9d7e0..c2a6a497e1358960af9d3ea21b9984431b29caea 100644
 --- a/btif/src/bluetooth.cc
 +++ b/btif/src/bluetooth.cc
-@@ -70,6 +70,12 @@
- #include "osi/include/osi.h"
+@@ -72,6 +72,12 @@
  #include "osi/include/wakelock.h"
+ #include "stack/gatt/connection_manager.h"
  #include "stack_manager.h"
 +#include "bt_target.h"
 +#ifdef KYLEPROXX_FM_DIAGNOSTICS
@@ -25,9 +19,19 @@ index fa695e3..194bcb4 100644
 +#include "kyle_fm.h"
 +#endif
  
- /* Test interface includes */
- #include "mca_api.h"
-@@ -316,6 +322,13 @@ static int read_energy_info() {
+ using bluetooth::hearing_aid::HearingAidInterface;
+ 
+@@ -164,6 +170,9 @@ static int enable() {
+ static int disable(void) {
+   if (!interface_ready()) return BT_STATUS_NOT_READY;
+ 
++#ifdef KYLEPROXX_FM_DIAGNOSTICS
++  kyle_fm::control(0);
++#endif
+   stack_manager_get_interface()->shut_down_stack_async();
+   return BT_STATUS_SUCCESS;
+ }
+@@ -313,6 +322,13 @@ static int read_energy_info() {
  }
  
  static void dump(int fd, const char** arguments) {
@@ -41,12 +45,22 @@ index fa695e3..194bcb4 100644
    btif_debug_conn_dump(fd);
    btif_debug_bond_event_dump(fd);
    btif_debug_a2dp_dump(fd);
+@@ -343,6 +359,9 @@ static const void* get_profile_interface(const char* profile_id) {
+   /* sanity check */
+   if (!interface_ready()) return NULL;
+ 
++#ifdef KYLEPROXX_FM_DIAGNOSTICS
++  if (!strcmp(profile_id, "kyleproxx_fm")) return &kyle_fm::interface;
++#endif
+   /* check for supported profile interfaces */
+   if (is_profile(profile_id, BT_PROFILE_HANDSFREE_ID))
+     return bluetooth::headset::GetInterface();
 diff --git a/btif/src/kyle_fm.h b/btif/src/kyle_fm.h
 new file mode 100644
-index 0000000..6685629
+index 0000000000000000000000000000000000000000..c35eefd0bb515b9f2be9dd04ee77372c71dc03f5
 --- /dev/null
 +++ b/btif/src/kyle_fm.h
-@@ -0,0 +1,135 @@
+@@ -0,0 +1,186 @@
 +// SPDX-License-Identifier: Apache-2.0
 +// BCM4330 receiver bring-up. Only the Bluetooth stack owns the UART.
 +#pragma once
@@ -129,9 +143,11 @@ index 0000000..6685629
 +  return x.result;
 +}
 +
-+static bool tune(int fd, int khz) {
-+  if (command(fd, kPower, 1, 1) < 0) return false;
-+  std::this_thread::sleep_for(std::chrono::milliseconds(100));
++static bool tune(int fd, int khz, bool start = true, int* signal = nullptr) {
++  if (start) {
++    if (command(fd, kPower, 1, 1) < 0) return false;
++    std::this_thread::sleep_for(std::chrono::milliseconds(100));
++  }
 +  if (command(fd, kBand, 1, 2) < 0 || command(fd, kFlags, 2) < 0 ||
 +      command(fd, kFrequency, 2, khz - 64000) < 0 ||
 +      command(fd, kMode, 1, 1) < 0) return false;
@@ -144,20 +160,67 @@ index 0000000..6685629
 +    if (offset != khz - 64000) return false;
 +    int rssi = command(fd, kRssi, 1);
 +    if (rssi < 0) return false;
-+    dprintf(fd, "FM: tuned=%d kHz RSSI_raw=%d\n", khz, rssi);
++    if (signal) *signal = rssi;
++    else dprintf(fd, "FM: tuned=%d kHz RSSI_raw=%d\n", khz, rssi);
 +    return true;
 +  }
 +  return false;
 +}
 +
++// BCM4330 audio control, 50 us de-emphasis, L/R enabled, I2S only.
++// CAPH supplies the headset route and volume separately.
++static bool listen(int fd) {
++  constexpr uint8_t audio = 0x05;
++  constexpr int i2s = 0x002c, muted = i2s | 2;
++  if (command(fd, audio, 2, muted) < 0) return false;
++  bool enabled = command(fd, audio, 2, i2s) == 0;
++  if (enabled) {
++    dprintf(fd, "FM: I2S enabled for 2 seconds\n");
++    std::this_thread::sleep_for(std::chrono::seconds(2));
++  }
++  return command(fd, audio, 2, muted) == 0 && enabled;
++}
++
++static std::mutex session;
++static bool owned;
++
++// Called only through the Bluetooth process. Values in kHz return raw RSSI.
++// Negative values are errors. Never take over an already powered receiver.
++static int control(int value) {
++  std::lock_guard<std::mutex> guard(session);
++  if (value == 0) {
++    if (!owned) return 0;
++    command(-1, 5, 2, 0x2e);
++    int status = command(-1, kPower, 1, 0);
++    owned = false;
++    return status;
++  }
++  if (value == 1 || value == 2)
++    return owned ? command(-1, 5, 2, value == 1 ? 0x2e : 0x2c) : -1;
++  if (value < 87500 || value > 108000 || value % 100) return -1;
++  if (!owned && command(-1, kPower, 1) != 0) return -1;
++  int signal = -1;
++  if (!tune(-1, value, !owned, &signal) ||
++      (!owned && command(-1, 5, 2, 0x2e) != 0)) {
++    if (!owned) command(-1, kPower, 1, 0);
++    return -1;
++  }
++  owned = true;
++  return signal;
++}
++
++struct Interface { int (*control)(int); };
++static const Interface interface = {control};
++
 +static void run(int fd, const char* arg) {
-+  static std::mutex session;
 +  std::unique_lock<std::mutex> guard(session, std::try_to_lock);
-+  if (!guard.owns_lock() || !osi_property_get_bool("ro.debuggable", false)) {
++  if (!guard.owns_lock() || owned || !osi_property_get_bool("ro.debuggable", false)) {
 +    dprintf(fd, "FM: busy or disabled\n");
 +    return;
 +  }
 +  const bool probe = !strcmp(arg, "probe");
++  const bool playback = !strncmp(arg, "listen:", 7);
++  if (playback) arg += 7;
 +  int khz = 0;
 +  if (!probe) {
 +    size_t len = strspn(arg, "0123456789");
@@ -165,7 +228,7 @@ index 0000000..6685629
 +      for (size_t i = 0; i < len; ++i) khz = khz * 10 + arg[i] - '0';
 +    }
 +    if (arg[len] || khz < 87500 || khz > 108000 || khz % 100) {
-+      dprintf(fd, "FM: use probe or 87500..108000 kHz in 100 kHz steps\n");
++      dprintf(fd, "FM: use probe, [listen:]87500..108000 kHz in 100 kHz steps\n");
 +      return;
 +    }
 +  }
@@ -174,14 +237,13 @@ index 0000000..6685629
 +  dprintf(fd, "FM: power=0x%02x\n", power);
 +  if (probe || power != 0) return;
 +  bool tuned = tune(fd, khz);
++  const bool audio_failed = tuned && playback && !listen(fd);
 +  // Only test an idle receiver. Leave Bluetooth and its firmware running.
 +  if (command(fd, kPower, 1, 0) < 0) {
 +    dprintf(fd, "FM: power-off unconfirmed, cycle Bluetooth\n");
 +  } else {
-+    dprintf(fd, "FM: %s, receiver off\n", tuned ? "test complete" : "tune failed");
++    dprintf(fd, "FM: %s, receiver off\n", audio_failed ? "I2S failed" :
++            (tuned ? "test complete" : "tune failed"));
 +  }
 +}
 +}  // namespace kyle_fm
--- 
-2.56.1
-

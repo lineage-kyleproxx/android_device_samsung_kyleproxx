@@ -1,72 +1,37 @@
 #!/bin/bash
-#
-# Copyright (C) 2026 The LineageOS Project
-#
 # SPDX-License-Identifier: Apache-2.0
-#
-# Applies the kyleproxx patches on top of a LineageOS 16.0 tree.
-# Safe to run again: already applied patches are skipped.
-
-set -e
-
-PATCHES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TOP="${ANDROID_BUILD_TOP:-$(cd "$PATCHES_DIR/../../../.." && pwd)}"
-
-PROJECTS="
-bionic
-system/core
-system/bt
-frameworks/native
-frameworks/av
-hardware/samsung
-packages/apps/Bluetooth
-packages/apps/FMRadio
-packages/apps/Settings
-packages/apps/Jelly
-packages/apps/Recorder
-vendor/lineage
-kernel/samsung/kyleproxx
-"
-
-for project in $PROJECTS; do
-    [ -d "$PATCHES_DIR/$project" ] || continue
-    if [ ! -d "$TOP/$project" ]; then
-        echo "!! $project is missing in $TOP"
-        exit 1
+# A dedicated LineageOS 17.1 checkout is required (32-bit Parcel ABI).
+set -euo pipefail
+patches=$(cd "$(dirname "$0")" && pwd)
+top=${ANDROID_BUILD_TOP:-$(cd "$patches/../../../.." && pwd)}
+declare -a pending=()
+# Check every project before changing anything. Test actual content, not subjects.
+projects=(bionic frameworks/av frameworks/native hardware/samsung
+          packages/apps/{Bluetooth,FMRadio,Jelly,Recorder,Settings}
+          system/bt system/core vendor/lineage)
+for project in "${projects[@]}"; do
+    file="$patches/$project/0001-kyleproxx-q.patch"
+    [[ -f "$file" ]] || { echo "Missing patch for $project" >&2; exit 1; }
+    rel=${file#"$patches"/}
+    src=$top/$project
+    [[ -d "$src" ]] || { echo "Missing project $project" >&2; exit 1; }
+    if (cd "$src" && git apply --no-index --reverse --check "$file" 2>/dev/null); then
+        echo "Already applied: $project"
+        continue
     fi
-    if git -C "$TOP/$project" rev-parse --git-dir > /dev/null 2>&1; then
-        use_git=true
-    else
-        # e.g. .repo was deleted: the project is plain files, use patch(1)
-        use_git=false
-        echo "-- $project: not a git repository, using patch -p1"
+    (cd "$src" && git apply --no-index --check "$file")
+    if [[ -e "$src/.git" ]]; then
+        git -C "$src" diff --cached --quiet || { echo "Staged changes in $project" >&2; exit 1; }
     fi
-    for patch in "$PATCHES_DIR/$project"/*.patch; do
-        # git mailinfo unfolds wrapped headers and strips the [PATCH] prefix
-        subject="$(git mailinfo /dev/null /dev/null < "$patch" | sed -n 's/^Subject: //p')"
-        if $use_git; then
-            if git -C "$TOP/$project" log --format=%s -n 200 | grep -qxF "$subject"; then
-                echo "-- $project: already applied: $subject"
-                continue
-            fi
-            echo "++ $project: $subject"
-            git -C "$TOP/$project" am -3 -q "$patch" || {
-                echo "!! failed to apply $(basename "$patch") to $project"
-                git -C "$TOP/$project" am --abort || true
-                exit 1
-            }
-        else
-            if patch -d "$TOP/$project" -p1 -R --dry-run -f -s < "$patch" > /dev/null 2>&1; then
-                echo "-- $project: already applied: $subject"
-                continue
-            fi
-            echo "++ $project: $subject"
-            patch -d "$TOP/$project" -p1 -N -f -s --no-backup-if-mismatch < "$patch" || {
-                echo "!! failed to apply $(basename "$patch") to $project"
-                exit 1
-            }
-        fi
-    done
+    pending+=("$rel")
 done
-
-echo "All kyleproxx patches applied."
+[[ ${1:-} != --check ]] || exit 0
+for rel in "${pending[@]}"; do
+    src=$top/${rel%/*}
+    echo "Applying $rel"
+    if [[ -e "$src/.git" ]]; then
+        git -C "$src" am -q "$patches/$rel"
+    else
+        (cd "$src" && git apply --no-index "$patches/$rel")
+    fi
+done

@@ -1,0 +1,219 @@
+From: kyleproxx contributors <noreply@github.com>
+Subject: [PATCH] kyleproxx: Adapt Parcel ABI, EGL visual and HWC1 composition for Hawaii
+
+Rebased for LineageOS 17.1 from the kyleproxx Pie series.
+
+---
+diff --git a/libs/binder/Parcel.cpp b/libs/binder/Parcel.cpp
+index 5a82583ab90399ffaf252f7e23a46bff0e3bc409..21f17cfd126d5d931b77aed4690c79d71708ab29 100644
+--- a/libs/binder/Parcel.cpp
++++ b/libs/binder/Parcel.cpp
+@@ -547,7 +547,11 @@ status_t Parcel::appendFrom(const Parcel *parcel, size_t offset, size_t len)
+ 
+             flat_binder_object* flat
+                 = reinterpret_cast<flat_binder_object*>(mData + off);
++#ifndef KYLEPROXX_COMPACT_PARCEL
+             acquire_object(proc, *flat, this, &mOpenAshmemSize);
++#else
++            acquire_object(proc, *flat, this);
++#endif
+ 
+             if (flat->hdr.type == BINDER_TYPE_FD) {
+                 // If this is a file descriptor, we need to dup it so the
+@@ -607,6 +611,9 @@ bool Parcel::hasFileDescriptors() const
+ void Parcel::updateWorkSourceRequestHeaderPosition() const {
+     // Only update the request headers once. We only want to point
+     // to the first headers read/written.
++#ifdef KYLEPROXX_COMPACT_PARCEL
++    if (dataPosition() >= (1U << 27)) return;
++#endif
+     if (!mRequestHeaderPresent) {
+         mWorkSourceRequestHeaderPosition = dataPosition();
+         mRequestHeaderPresent = true;
+@@ -1405,7 +1412,11 @@ restart_write:
+         // Need to write meta-data?
+         if (nullMetaData || val.binder != 0) {
+             mObjects[mObjectsSize] = mDataPos;
++#ifndef KYLEPROXX_COMPACT_PARCEL
+             acquire_object(ProcessState::self(), val, this, &mOpenAshmemSize);
++#else
++            acquire_object(ProcessState::self(), val, this);
++#endif
+             mObjectsSize++;
+             // Clear sorted flag if we aren't appending to the end.
+             mObjectsSorted &= mDataPos == mDataSize;
+@@ -2656,7 +2667,11 @@ void Parcel::releaseObjects()
+         i--;
+         const flat_binder_object* flat
+             = reinterpret_cast<flat_binder_object*>(data+objects[i]);
++#ifndef KYLEPROXX_COMPACT_PARCEL
+         release_object(proc, *flat, this, &mOpenAshmemSize);
++#else
++        release_object(proc, *flat, this);
++#endif
+     }
+ }
+ 
+@@ -2673,7 +2688,11 @@ void Parcel::acquireObjects()
+         i--;
+         const flat_binder_object* flat
+             = reinterpret_cast<flat_binder_object*>(data+objects[i]);
++#ifndef KYLEPROXX_COMPACT_PARCEL
+         acquire_object(proc, *flat, this, &mOpenAshmemSize);
++#else
++        acquire_object(proc, *flat, this);
++#endif
+     }
+ }
+ 
+@@ -2888,7 +2907,11 @@ status_t Parcel::continueWrite(size_t desired)
+                     // will need to rescan because we may have lopped off the only FDs
+                     mFdsKnown = false;
+                 }
++#ifndef KYLEPROXX_COMPACT_PARCEL
+                 release_object(proc, *flat, this, &mOpenAshmemSize);
++#else
++                release_object(proc, *flat, this);
++#endif
+             }
+ 
+             if (objectsSize == 0) {
+@@ -2983,7 +3006,11 @@ void Parcel::initState()
+     mFdsKnown = true;
+     mAllowFds = true;
+     mOwner = nullptr;
++#ifndef KYLEPROXX_COMPACT_PARCEL
+     mOpenAshmemSize = 0;
++#else
++    static_assert(sizeof(Parcel) == 48, "Hawaii RIL requires the 32-bit KitKat Parcel footprint");
++#endif
+     mWorkSourceRequestHeaderPosition = 0;
+     mRequestHeaderPresent = false;
+ 
+@@ -3020,12 +3047,20 @@ size_t Parcel::getBlobAshmemSize() const
+     // This used to return the size of all blobs that were written to ashmem, now we're returning
+     // the ashmem currently referenced by this Parcel, which should be equivalent.
+     // TODO: Remove method once ABI can be changed.
++#ifndef KYLEPROXX_COMPACT_PARCEL
+     return mOpenAshmemSize;
++#else
++    return 0;
++#endif
+ }
+ 
+ size_t Parcel::getOpenAshmemSize() const
+ {
++#ifndef KYLEPROXX_COMPACT_PARCEL
+     return mOpenAshmemSize;
++#else
++    return 0;
++#endif
+ }
+ 
+ // --- Parcel::Blob ---
+diff --git a/libs/binder/include/binder/Parcel.h b/libs/binder/include/binder/Parcel.h
+index 5444d9e93f91b6e8ea370f77b19d8f8ee09f390a..8d18810cd78c9dcc1051837d6b52767b80e849b6 100644
+--- a/libs/binder/include/binder/Parcel.h
++++ b/libs/binder/include/binder/Parcel.h
+@@ -17,6 +17,12 @@
+ #ifndef ANDROID_PARCEL_H
+ #define ANDROID_PARCEL_H
+ 
++// This dedicated Hawaii build has 32-bit KitKat RIL clients which allocate
++// Parcel themselves. The library AND every client must see the same layout.
++#if defined(__ANDROID__) && defined(__arm__) && !defined(__LP64__)
++#define KYLEPROXX_COMPACT_PARCEL
++#endif
++
+ #include <string>
+ #include <vector>
+ 
+@@ -486,6 +492,15 @@ private:
+     size_t              mObjectsSize;
+     size_t              mObjectsCapacity;
+     mutable size_t      mNextObjectHint;
++#ifdef KYLEPROXX_COMPACT_PARCEL
++    // Fit Q's WorkSource state into the four bytes before mOwner.
++    mutable unsigned mObjectsSorted : 1;
++    mutable unsigned mRequestHeaderPresent : 1;
++    mutable unsigned mWorkSourceRequestHeaderPosition : 27;
++    mutable unsigned mFdsKnown : 1;
++    mutable unsigned mHasFds : 1;
++    unsigned mAllowFds : 1;
++#else
+     mutable bool        mObjectsSorted;
+ 
+     mutable bool        mRequestHeaderPresent;
+@@ -495,6 +510,7 @@ private:
+     mutable bool        mHasFds;
+     bool                mAllowFds;
+ 
++#endif
+     release_func        mOwner;
+     void*               mOwnerCookie;
+ 
+@@ -581,8 +597,10 @@ public:
+         inline void* data() { return mData; }
+     };
+ 
++#ifndef KYLEPROXX_COMPACT_PARCEL
+ private:
+     size_t mOpenAshmemSize;
++#endif
+ 
+ public:
+     // TODO: Remove once ABI can be changed.
+diff --git a/opengl/libs/Android.bp b/opengl/libs/Android.bp
+index abc7a72716e5e84ee7fbadac2f0a1e2c11ae10a3..0ed77693cb1021bdb4b5c1c129cc7cf3ba26c675 100644
+--- a/opengl/libs/Android.bp
++++ b/opengl/libs/Android.bp
+@@ -133,6 +133,13 @@ cc_library_static {
+ }
+ 
+ cc_library_shared {
++    product_variables: {
++        lineage: {
++            egl_workaround_bug_10194508: {
++                cppflags: ["-DWORKAROUND_BUG_10194508"],
++            },
++        },
++    },
+     name: "libEGL",
+     defaults: ["egl_libs_defaults"],
+     srcs: [
+diff --git a/opengl/libs/EGL/egl_platform_entries.cpp b/opengl/libs/EGL/egl_platform_entries.cpp
+index a3bb6debe9b69c19fc3936be84d60584186c0621..1de3807de99b1fed94e1a8231dddd5e25c47b672 100644
+--- a/opengl/libs/EGL/egl_platform_entries.cpp
++++ b/opengl/libs/EGL/egl_platform_entries.cpp
+@@ -627,6 +627,14 @@ void getNativePixelFormat(EGLDisplay dpy, egl_connection_t* cnx, EGLConfig confi
+     // modify the EGLconfig's format before setting the native window's
+     // format.
+ 
++#ifdef WORKAROUND_BUG_10194508
++    // VideoCore IV requires the native BGRA visual. Fall back on query failure.
++    EGLint visual = 0;
++    if (cnx->egl.eglGetConfigAttrib(dpy, config, EGL_NATIVE_VISUAL_ID, &visual) && visual) {
++        *format = static_cast<android_pixel_format>(visual);
++        return;
++    }
++#endif
+     EGLint componentType = EGL_COLOR_COMPONENT_TYPE_FIXED_EXT;
+     cnx->egl.eglGetConfigAttrib(dpy, config, EGL_COLOR_COMPONENT_TYPE_EXT, &componentType);
+ 
+diff --git a/services/surfaceflinger/SurfaceFlinger.cpp b/services/surfaceflinger/SurfaceFlinger.cpp
+index 21e9e8eb96468604bafe09345e3800ff009315f9..245287862a2f16ec868b83806da10cd600412cb1 100644
+--- a/services/surfaceflinger/SurfaceFlinger.cpp
++++ b/services/surfaceflinger/SurfaceFlinger.cpp
+@@ -359,6 +359,12 @@ SurfaceFlinger::SurfaceFlinger(Factory& factory) : SurfaceFlinger(factory, SkipI
+     int debugDdms = atoi(value);
+     ALOGI_IF(debugDdms, "DDMS debugging not supported");
+ 
++    // Devices whose HWC1 composer misrenders the layers it composes itself
++    // can force all layers to client (GPU) composition.
++    property_get("ro.sf.disable_hwc_overlays", value, "0");
++    mDebugDisableHWC = atoi(value) ? 1 : 0;
++    ALOGI_IF(mDebugDisableHWC, "HWC overlays disabled (ro.sf.disable_hwc_overlays)");
++
+     property_get("debug.sf.disable_backpressure", value, "0");
+     mPropagateBackpressure = !atoi(value);
+     ALOGI_IF(!mPropagateBackpressure, "Disabling backpressure propagation");

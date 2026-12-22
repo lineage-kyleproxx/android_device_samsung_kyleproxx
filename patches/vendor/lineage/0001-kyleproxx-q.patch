@@ -1,0 +1,66 @@
+From: kyleproxx contributors <noreply@github.com>
+Subject: [PATCH] kyleproxx: Export Hawaii EGL and OMX build switches to Soong
+
+Rebased for LineageOS 17.1 from the kyleproxx Pie series.
+
+---
+diff --git a/build/soong/android/variable.go b/build/soong/android/variable.go
+index 04aa4f5ad0b1727e5b615f1d780ddee3f6a0518e..9ef79f20c508238f4439bd23de4a90c5ad819be3 100644
+--- a/build/soong/android/variable.go
++++ b/build/soong/android/variable.go
+@@ -9,6 +9,9 @@ type Product_variables struct {
+ 	Bootloader_message_offset struct {
+ 		Cflags []string
+ 	}
++	Egl_workaround_bug_10194508 struct {
++		Cppflags []string
++	}
+ 	Has_legacy_camera_hal1 struct {
+ 		Cflags []string
+ 		Overrides []string
+@@ -54,6 +57,9 @@ type Product_variables struct {
+ 		Cflags []string
+ 		Whole_static_libs []string
+ 	}
++	Uses_brcm_hawaii_omx struct {
++		Cppflags []string
++	}
+ 	Uses_generic_camera_parameter_library struct {
+ 		Srcs []string
+ 	}
+@@ -73,6 +79,7 @@ type ProductVariables struct {
+ 	Additional_gralloc_10_usage_bits  *string `json:",omitempty"`
+ 	Apply_msm8974_1440p_egl_workaround  *bool `json:",omitempty"`
+ 	Bootloader_message_offset  *int `json:",omitempty"`
++	Egl_workaround_bug_10194508  *bool `json:",omitempty"`
+ 	Has_legacy_camera_hal1  *bool `json:",omitempty"`
+ 	Qcom_um_soong_namespace  *string `json:",omitempty"`
+ 	Recovery_skip_ev_rel_input  *bool `json:",omitempty"`
+@@ -85,6 +92,7 @@ type ProductVariables struct {
+ 	Target_init_vendor_lib  *string `json:",omitempty"`
+ 	Target_needs_netd_direct_connect_rule  *bool `json:",omitempty"`
+ 	Target_process_sdk_version_override  *string `json:",omitempty"`
++	Uses_brcm_hawaii_omx *bool `json:",omitempty"`
+ 	Target_shim_libs  *string `json:",omitempty"`
+ 	Target_surfaceflinger_fod_lib  *string `json:",omitempty"`
+ 	Uses_generic_camera_parameter_library  *bool `json:",omitempty"`
+diff --git a/build/soong/soong_config.mk b/build/soong/soong_config.mk
+index 9474a15cc426d27ad84deb6accb0fc9af750e523..37a92550b00c8a571a24f6f6e110d8b58cb28fd7 100644
+--- a/build/soong/soong_config.mk
++++ b/build/soong/soong_config.mk
+@@ -7,6 +7,7 @@ _json_contents := $(_json_contents)    "Lineage":{$(newline)
+ $(call add_json_str_omitempty, Additional_gralloc_10_usage_bits, $(TARGET_ADDITIONAL_GRALLOC_10_USAGE_BITS))
+ $(call add_json_bool, Apply_msm8974_1440p_egl_workaround, $(filter true,$(TARGET_MSM8974_1440P_EGL_WORKAROUND)))
+ $(call add_json_val_default, Bootloader_message_offset, $(BOOTLOADER_MESSAGE_OFFSET), 0)
++$(call add_json_bool, Egl_workaround_bug_10194508, $(filter true,$(BOARD_EGL_WORKAROUND_BUG_10194508)))
+ $(call add_json_bool, Has_legacy_camera_hal1, $(filter true,$(TARGET_HAS_LEGACY_CAMERA_HAL1)))
+ $(call add_json_str_omitempty, Qcom_um_soong_namespace, $(if $(filter $(UM_PLATFORMS),$(TARGET_BOARD_PLATFORM)),$(QCOM_SOONG_NAMESPACE),))
+ $(call add_json_bool, Recovery_skip_ev_rel_input, $(filter true,$(TARGET_RECOVERY_SKIP_EV_REL_INPUT)))
+@@ -19,6 +20,7 @@ $(call add_json_bool, Target_ignores_ftp_pptp_conntrack_failure, $(filter true,$
+ $(call add_json_str_omitempty, Target_init_vendor_lib, $(TARGET_INIT_VENDOR_LIB))
+ $(call add_json_bool, Target_needs_netd_direct_connect_rule, $(filter true,$(TARGET_NEEDS_NETD_DIRECT_CONNECT_RULE)))
+ $(call add_json_str_omitempty, Target_process_sdk_version_override, $(TARGET_PROCESS_SDK_VERSION_OVERRIDE))
++$(call add_json_bool, Uses_brcm_hawaii_omx, $(filter true,$(TARGET_USES_BRCM_HAWAII_OMX)))
+ $(call add_json_str_omitempty, Target_shim_libs, $(subst $(space),:,$(TARGET_LD_SHIM_LIBS)))
+ $(call add_json_str_omitempty, Target_surfaceflinger_fod_lib, $(TARGET_SURFACEFLINGER_FOD_LIB))
+ $(call add_json_bool, Uses_generic_camera_parameter_library, $(if $(TARGET_SPECIFIC_CAMERA_PARAMETER_LIBRARY),,true))

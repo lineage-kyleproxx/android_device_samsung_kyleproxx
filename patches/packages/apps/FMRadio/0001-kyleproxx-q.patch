@@ -1,20 +1,11 @@
-From e43a4a324ab9d5f98deba0b08b52a98de0395f0b Mon Sep 17 00:00:00 2001
 From: kyleproxx contributors <noreply@github.com>
-Date: Sat, 19 Dec 2026 19:54:04 +0100
-Subject: [PATCH] FMRadio: Use BCM4330 and CAPH wired playback on kyleproxx
+Subject: [PATCH] kyleproxx: Route Lineage FMRadio through Samsung CAPH and Bluetooth
+
+Rebased for LineageOS 17.1 from the kyleproxx Pie series.
 
 ---
- Android.mk                                  |   3 +-
- AndroidManifest.xml                         |   1 +
- res/values/strings.xml                      |   1 +
- src/com/android/fmradio/FmMainActivity.java |   3 +
- src/com/android/fmradio/FmNative.java       | 277 ++++++++++----------
- src/com/android/fmradio/FmService.java      | 130 ++++-----
- src/com/android/fmradio/FmUtils.java        |   4 +-
- 7 files changed, 204 insertions(+), 215 deletions(-)
-
 diff --git a/Android.mk b/Android.mk
-index db4c91c..461bb45 100644
+index 86b479b027fcbf2eea3e2cbaf84b8f63936c19c0..65e51e9bd8c5cea5b29076b9adef6cebfcedba98 100644
 --- a/Android.mk
 +++ b/Android.mk
 @@ -16,6 +16,7 @@ LOCAL_PATH:= $(call my-dir)
@@ -34,20 +25,8 @@ index db4c91c..461bb45 100644
  
  LOCAL_PROGUARD_ENABLED := disabled
  LOCAL_PRIVILEGED_MODULE := true
-diff --git a/AndroidManifest.xml b/AndroidManifest.xml
-index 71a56e0..40ca1de 100644
---- a/AndroidManifest.xml
-+++ b/AndroidManifest.xml
-@@ -32,6 +32,7 @@
-     <uses-permission android:name="android.permission.ACCESS_FM_RADIO" />
-     <uses-permission android:name="android.permission.ACCESS_MOCK_LOCATION" />
-     <uses-permission android:name="android.permission.BLUETOOTH" />
-+    <uses-permission android:name="android.permission.BLUETOOTH_PRIVILEGED" />
-     <uses-permission android:name="android.permission.INTERNET" />
-     <uses-permission android:name="android.permission.MODIFY_AUDIO_ROUTING" />
-     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 diff --git a/res/values/strings.xml b/res/values/strings.xml
-index c52774b..eadc683 100644
+index c52774ba9d699ee0abf504433657651dd5b1876b..eadc68342d4d42ed9c173dfe88a8fe34e8f9b56e 100644
 --- a/res/values/strings.xml
 +++ b/res/values/strings.xml
 @@ -115,4 +115,5 @@
@@ -57,7 +36,7 @@ index c52774b..eadc683 100644
 +    <string name="fm_enable_bluetooth">Turn on Bluetooth to use FM Radio.</string>
  </resources>
 diff --git a/src/com/android/fmradio/FmMainActivity.java b/src/com/android/fmradio/FmMainActivity.java
-index 82db51b..e86d958 100644
+index 82db51b3200a71491386360f6865ba991544261f..e86d958017a22866fdc40e053e86f78e4ae701f5 100644
 --- a/src/com/android/fmradio/FmMainActivity.java
 +++ b/src/com/android/fmradio/FmMainActivity.java
 @@ -745,6 +745,9 @@ public class FmMainActivity extends Activity implements FmFavoriteEditDialog.Edi
@@ -71,7 +50,7 @@ index 82db51b..e86d958 100644
      }
  
 diff --git a/src/com/android/fmradio/FmNative.java b/src/com/android/fmradio/FmNative.java
-index da8cbce..9c28039 100644
+index da8cbcec6e2f747bb7125ef54a5400a8b4b28a34..9c28039351736a1601a4268383c29cdf25c651ae 100644
 --- a/src/com/android/fmradio/FmNative.java
 +++ b/src/com/android/fmradio/FmNative.java
 @@ -16,139 +16,150 @@
@@ -359,7 +338,7 @@ index da8cbce..9c28039 100644
 +    byte[] getLrText() { return null; }
  }
 diff --git a/src/com/android/fmradio/FmService.java b/src/com/android/fmradio/FmService.java
-index 3323fb0..0e89d12 100644
+index 3323fb0115216193e881519f6eced20bed2b8abe..0e89d12e4ebee7db7fe9386777d15820fc16a2e0 100644
 --- a/src/com/android/fmradio/FmService.java
 +++ b/src/com/android/fmradio/FmService.java
 @@ -142,11 +142,11 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
@@ -753,7 +732,7 @@ index 3323fb0..0e89d12 100644
       * Set the mIsDistanceExceed
       * @param exceed true is exceed, false is not exceed
 diff --git a/src/com/android/fmradio/FmUtils.java b/src/com/android/fmradio/FmUtils.java
-index b6219fd..303cdb1 100644
+index b6219fd2245fb2b069f68f6bec68136f119e0289..303cdb1fb237eb6c86484d92e393825b4c7cfce4 100644
 --- a/src/com/android/fmradio/FmUtils.java
 +++ b/src/com/android/fmradio/FmUtils.java
 @@ -40,7 +40,7 @@ public class FmUtils {
@@ -774,6 +753,3 @@ index b6219fd..303cdb1 100644
      }
  
      /**
--- 
-2.56.1
-

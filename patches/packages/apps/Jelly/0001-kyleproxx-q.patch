@@ -1,24 +1,14 @@
-From 88b374983fcb416ea5f25913e4f23ec01b3dd3a8 Mon Sep 17 00:00:00 2001
 From: kyleproxx contributors <noreply@github.com>
-Date: Mon, 21 Dec 2026 19:43:16 +0100
-Subject: [PATCH] Jelly: Play direct video streams outside the Hawaii WebView
- compositor
+Subject: [PATCH] kyleproxx: Use software pages and a native direct video player on Q
+
+Rebased for LineageOS 17.1 from the kyleproxx Pie series.
 
 ---
- app/src/main/AndroidManifest.xml              |  5 +
- .../org/lineageos/jelly/MainActivity.java     |  9 +-
- .../org/lineageos/jelly/VideoActivity.java    | 99 +++++++++++++++++++
- .../lineageos/jelly/utils/IntentUtils.java    |  1 -
- .../org/lineageos/jelly/utils/TabUtils.java   |  6 --
- app/src/main/res/values/strings.xml           |  4 +-
- 6 files changed, 109 insertions(+), 15 deletions(-)
- create mode 100644 app/src/main/java/org/lineageos/jelly/VideoActivity.java
-
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
-index 97d90da..2334fbd 100644
+index 711a7983ce457cd643de98188b5d9cbd8cffedb9..d708912a1b79d2a6dc0b15440ac1017cc0bf343f 100644
 --- a/app/src/main/AndroidManifest.xml
 +++ b/app/src/main/AndroidManifest.xml
-@@ -34,6 +34,11 @@
+@@ -33,11 +33,16 @@
          android:supportsRtl="true"
          android:theme="@style/AppTheme">
  
@@ -30,43 +20,37 @@ index 97d90da..2334fbd 100644
          <activity
              android:name="org.lineageos.jelly.MainActivity"
              android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize"
-diff --git a/app/src/main/java/org/lineageos/jelly/MainActivity.java b/app/src/main/java/org/lineageos/jelly/MainActivity.java
-index 470134a..0b1db8c 100644
---- a/app/src/main/java/org/lineageos/jelly/MainActivity.java
-+++ b/app/src/main/java/org/lineageos/jelly/MainActivity.java
-@@ -153,11 +153,6 @@ public class MainActivity extends WebViewExtActivity implements
-     protected void onCreate(Bundle savedInstanceState) {
-         super.onCreate(savedInstanceState);
- 
--        // WebView video needs an accelerated window. Keep ordinary pages on
--        // the software path and choose the window mode before attaching views.
--        if (getIntent().getBooleanExtra(IntentUtils.EXTRA_VIDEO_TAB, false)) {
--            getWindow().addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
--        }
-         setContentView(R.layout.activity_main);
- 
-         Toolbar toolbar = findViewById(R.id.toolbar);
-@@ -377,7 +372,7 @@ public class MainActivity extends WebViewExtActivity implements
- 
-             String page = mWebView.getUrl();
-             popupMenu.getMenu().findItem(R.id.video_tab).setVisible(
--                    !getIntent().getBooleanExtra(IntentUtils.EXTRA_VIDEO_TAB, false)
-+                    !mWebView.isIncognito()
-                     && page != null && (URLUtil.isHttpsUrl(page) || URLUtil.isHttpUrl(page)));
- 
-             MenuItem desktopMode = popupMenu.getMenu().findItem(R.id.desktop_mode);
-@@ -421,7 +416,7 @@ public class MainActivity extends WebViewExtActivity implements
-                         startActivity(new Intent(this, SettingsActivity.class));
-                         break;
-                     case R.id.video_tab:
--                        TabUtils.openInNewTab(this, page, mWebView.isIncognito(), true);
-+                        VideoActivity.open(this, mWebView);
-                         break;
-                     case R.id.desktop_mode:
-                         mWebView.setDesktopMode(!isDesktop);
+             android:documentLaunchMode="always"
+-            android:hardwareAccelerated="true"
++            android:hardwareAccelerated="false"
+             android:label="@string/app_name"
+             android:theme="@style/AppTheme.NoActionBar"
+             android:windowSoftInputMode="stateHidden">
+diff --git a/app/src/main/java/org/lineageos/jelly/MainActivity.kt b/app/src/main/java/org/lineageos/jelly/MainActivity.kt
+index 9c6dcabbf8ae8d542432c80a71339d77a0b67725..db5feb52522b4c851f4f1ac0541dacab7e3b359f 100644
+--- a/app/src/main/java/org/lineageos/jelly/MainActivity.kt
++++ b/app/src/main/java/org/lineageos/jelly/MainActivity.kt
+@@ -290,6 +290,9 @@ class MainActivity : WebViewExtActivity(), SearchBarController.OnCancelListener,
+             val popupMenu = PopupMenu(wrapper, menu, Gravity.NO_GRAVITY,
+                     R.attr.actionOverflowMenuStyle, 0)
+             popupMenu.inflate(R.menu.menu_main)
++            val page = mWebView.url.orEmpty()
++            popupMenu.menu.findItem(R.id.video_tab).isVisible = !mWebView.isIncognito &&
++                    (page.startsWith("https://") || page.startsWith("http://"))
+             val desktopMode = popupMenu.menu.findItem(R.id.desktop_mode)
+             desktopMode.title = getString(if (isDesktop) {
+                 R.string.menu_mobile_mode
+@@ -323,6 +326,7 @@ class MainActivity : WebViewExtActivity(), SearchBarController.OnCancelListener,
+                         printManager.print(documentName, printAdapter,
+                                 PrintAttributes.Builder().build())
+                     }
++                    R.id.video_tab -> VideoActivity.open(this, mWebView)
+                     R.id.desktop_mode -> {
+                         mWebView.isDesktopMode = !isDesktop
+                         desktopMode.title = getString(if (isDesktop) {
 diff --git a/app/src/main/java/org/lineageos/jelly/VideoActivity.java b/app/src/main/java/org/lineageos/jelly/VideoActivity.java
 new file mode 100644
-index 0000000..15d17cd
+index 0000000000000000000000000000000000000000..15d17cd581e874a85eeb0678317dfdbc0e667ac8
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/jelly/VideoActivity.java
 @@ -0,0 +1,99 @@
@@ -169,51 +153,31 @@ index 0000000..15d17cd
 +        super.onSaveInstanceState(state);
 +    }
 +}
-diff --git a/app/src/main/java/org/lineageos/jelly/utils/IntentUtils.java b/app/src/main/java/org/lineageos/jelly/utils/IntentUtils.java
-index 23c154d..024057f 100644
---- a/app/src/main/java/org/lineageos/jelly/utils/IntentUtils.java
-+++ b/app/src/main/java/org/lineageos/jelly/utils/IntentUtils.java
-@@ -16,7 +16,6 @@
- package org.lineageos.jelly.utils;
- 
- public final class IntentUtils {
--    public static final String EXTRA_VIDEO_TAB = "org.lineageos.jelly.VIDEO_TAB";
-     public static final String EXTRA_DESKTOP_MODE = "extra_desktop_mode";
-     public static final String EXTRA_INCOGNITO = "extra_incognito";
-     public static final String EXTRA_URL = "extra_url";
-diff --git a/app/src/main/java/org/lineageos/jelly/utils/TabUtils.java b/app/src/main/java/org/lineageos/jelly/utils/TabUtils.java
-index 80d72c4..291005b 100644
---- a/app/src/main/java/org/lineageos/jelly/utils/TabUtils.java
-+++ b/app/src/main/java/org/lineageos/jelly/utils/TabUtils.java
-@@ -23,13 +23,7 @@ import org.lineageos.jelly.MainActivity;
- 
- public final class TabUtils {
-     public static void openInNewTab(Context context, String url, boolean incognito) {
--        openInNewTab(context, url, incognito, false);
--    }
--
--    public static void openInNewTab(Context context, String url, boolean incognito,
--            boolean videoTab) {
-         Intent intent = new Intent(context, MainActivity.class);
--        intent.putExtra(IntentUtils.EXTRA_VIDEO_TAB, videoTab);
-         if (url != null && !url.isEmpty()) {
-             intent.setData(Uri.parse(url));
-         }
+diff --git a/app/src/main/res/menu/menu_main.xml b/app/src/main/res/menu/menu_main.xml
+index 0c787ff76a015d1e98bb861651cc8e268baeb00f..175e8871b77bb1d9722b033b8e4735bc687dac31 100644
+--- a/app/src/main/res/menu/menu_main.xml
++++ b/app/src/main/res/menu/menu_main.xml
+@@ -65,6 +65,11 @@
+         android:icon="@drawable/ic_print"
+         android:title="@string/menu_print"
+         app:showAsAction="never" />
++    <item
++        android:id="@+id/video_tab"
++        android:icon="@drawable/ic_new_tab"
++        android:title="@string/menu_video_tab"
++        app:showAsAction="never" />
+     <item
+         android:id="@+id/desktop_mode"
+         android:icon="@drawable/ic_desktop"
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
-index dc0b6e8..2ee8724 100644
+index 2f4d6f34ded160a2aa17213bbeaf2f8f313779e7..8e729b59bd774c6243e245ab98afd7fe45a706c0 100644
 --- a/app/src/main/res/values/strings.xml
 +++ b/app/src/main/res/values/strings.xml
-@@ -39,7 +39,9 @@
-     <!-- Menu action: open selected link in a new tab -->
-     <string name="menu_in_new_tab">Open in new tab</string>
-     <!-- Menu action: enable desktop mode -->
--    <string name="menu_video_tab">Open in accelerated tab</string>
+@@ -198,4 +198,7 @@
+     <string name="ssl_cert_dialog_issued_on">Issued On</string>
+     <string name="ssl_cert_dialog_expires_on">Expires On</string>
+     <string name="ssl_cert_dialog_dismiss">Dismiss</string>
 +    <string name="menu_video_tab">Play page video</string>
 +    <string name="video_unavailable">No direct video found on this page.</string>
 +    <string name="video_failed">Android could not play this video.</string>
-     <string name="menu_desktop_mode">Switch to desktop site</string>
-     <!-- Menu action: enable phone mode -->
-     <string name="menu_mobile_mode">Switch to mobile site</string>
--- 
-2.56.1
-
+ </resources>

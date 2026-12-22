@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- LineageOS 16.0 for Samsung GT-S7580/GT-S7582 (kyleproxx).
+<!-- LineageOS 17.1 for Samsung GT-S7580 (kyleproxx).
      Copy to .repo/local_manifests/kyleproxx.xml, sync, then run
      device/samsung/kyleproxx/patches/apply.sh -->
 <manifest>
     <remote name="kyleproxx" fetch="https://github.com/lineage-kyleproxx" />
 
     <project name="android_device_samsung_kyleproxx" path="device/samsung/kyleproxx"
-             remote="kyleproxx" revision="lineage-16.0" />
+             remote="kyleproxx" revision="lineage-17.1" />
     <project name="android_vendor_samsung_kyleproxx" path="vendor/samsung/kyleproxx"
-             remote="kyleproxx" revision="lineage-16.0" />
+             remote="kyleproxx" revision="lineage-17.1" />
     <project name="android_kernel_samsung_kyleproxx" path="kernel/samsung/kyleproxx"
-             remote="kyleproxx" revision="lineage-16.0" />
+             remote="kyleproxx" revision="lineage-17.1" />
 
     <!-- Samsung HIDL libril and macloader/wifiloader -->
     <project name="LineageOS/android_hardware_samsung" path="hardware/samsung"
-             remote="github" revision="lineage-16.0" />
+             remote="github" revision="lineage-17.1" />
 </manifest>

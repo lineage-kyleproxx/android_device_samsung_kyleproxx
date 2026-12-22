@@ -16,11 +16,11 @@
 
 /*
  * hardware/samsung/ril/libril expects ril.h to define Samsung's vendor
- * request/unsolicited IDs. Take the stock lineage-16.0 ril.h (unchanged
+ * request/unsolicited IDs. Take the stock lineage-17.1 ril.h (unchanged
  * structs: the KitKat libbrcm_ril.so uses the AOSP layouts) and add only the
  * IDs. libril's vendor tables are positional (ID = base + index), so the
  * values below follow the order of ril_commands_vendor.h and
- * ril_unsol_commands_vendor.h in hardware/samsung lineage-16.0.
+ * ril_unsol_commands_vendor.h in hardware/samsung lineage-17.1.
  */
 
 #ifndef KYLEPROXX_SAMSUNG_RIL_H

@@ -1,31 +1,24 @@
-From d246154c8d537a706c4171a3bb910236fe83a253 Mon Sep 17 00:00:00 2001
 From: kyleproxx contributors <noreply@github.com>
-Date: Sat, 19 Dec 2026 11:09:01 +0100
-Subject: [PATCH] Settings: Recognize legacy USB gadget connections without a
- port role
+Subject: [PATCH] kyleproxx: Infer legacy gadget role without a USB port HAL
+
+Rebased for LineageOS 17.1 from the kyleproxx Pie series.
 
 ---
- .../usb/UsbConnectionBroadcastReceiver.java                | 7 +++++++
- 1 file changed, 7 insertions(+)
-
 diff --git a/src/com/android/settings/connecteddevice/usb/UsbConnectionBroadcastReceiver.java b/src/com/android/settings/connecteddevice/usb/UsbConnectionBroadcastReceiver.java
-index 1b52535..c9bcf7d 100644
+index 695a714528a535b67b1833aa30ced422031e41c4..2a9260df2c73ecc413a8e8643dbaf8ad9fab4003 100644
 --- a/src/com/android/settings/connecteddevice/usb/UsbConnectionBroadcastReceiver.java
 +++ b/src/com/android/settings/connecteddevice/usb/UsbConnectionBroadcastReceiver.java
-@@ -76,6 +76,13 @@ public class UsbConnectionBroadcastReceiver extends BroadcastReceiver implements
+@@ -75,6 +75,13 @@ public class UsbConnectionBroadcastReceiver extends BroadcastReceiver implements
                  }
                  mFunctions = functions;
                  mDataRole = mUsbBackend.getDataRole();
 +                // Legacy android_usb reports gadget connections without a port HAL.
 +                // Keep explicit roles and USB host connections unchanged.
-+                if (mDataRole == UsbPort.DATA_ROLE_NONE
++                if (mDataRole == UsbPortStatus.DATA_ROLE_NONE
 +                        && intent.getBooleanExtra(UsbManager.USB_CONNECTED, false)
 +                        && !intent.getBooleanExtra(UsbManager.USB_HOST_CONNECTED, false)) {
-+                    mDataRole = UsbPort.DATA_ROLE_DEVICE;
++                    mDataRole = UsbPortStatus.DATA_ROLE_DEVICE;
 +                }
                  mPowerRole = mUsbBackend.getPowerRole();
              }
          } else if (UsbManager.ACTION_USB_PORT_CHANGED.equals(intent.getAction())) {
--- 
-2.56.1
-

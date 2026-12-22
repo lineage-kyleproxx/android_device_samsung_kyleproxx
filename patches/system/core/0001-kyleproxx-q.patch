@@ -1,0 +1,95 @@
+From: kyleproxx contributors <noreply@github.com>
+Subject: [PATCH] kyleproxx: Support Samsung f_adb in the Android 10 USB daemon
+
+Rebased for LineageOS 17.1 from the kyleproxx Pie series.
+
+---
+diff --git a/adb/daemon/main.cpp b/adb/daemon/main.cpp
+index 8521b5fbeae0c4acbdea051caae60356ea332cc8..d5755ca2330fe2f8114dcfe3d93b05bb58a1249b 100644
+--- a/adb/daemon/main.cpp
++++ b/adb/daemon/main.cpp
+@@ -220,7 +220,7 @@ int adbd_main(int server_port) {
+     bool is_usb = false;
+ 
+ #if defined(__ANDROID__)
+-    if (access(USB_FFS_ADB_EP0, F_OK) == 0) {
++    if (access(USB_FFS_ADB_EP0, F_OK) == 0 || access("/dev/android_adb", F_OK) == 0) {
+         // Listen on USB.
+         usb_init();
+         is_usb = true;
+diff --git a/adb/daemon/usb.cpp b/adb/daemon/usb.cpp
+index 1abae87c599f8e8594a123b875f267bbcca35645..b5b9b95a0a871bb005ed0668496d277006c231db 100644
+--- a/adb/daemon/usb.cpp
++++ b/adb/daemon/usb.cpp
+@@ -742,7 +742,7 @@ void usb_init() {
+             "persist.adb.nonblocking_ffs",
+             android::base::GetBoolProperty("ro.adb.nonblocking_ffs", true));
+ 
+-    if (use_nonblocking) {
++    if (use_nonblocking && access("/dev/android_adb", F_OK) != 0) {
+         std::thread(usb_ffs_open_thread).detach();
+     } else {
+         usb_init_legacy();
+diff --git a/adb/daemon/usb_legacy.cpp b/adb/daemon/usb_legacy.cpp
+index fe80e7d5962a0e70953a023909eace62dfb6feca..ec0b651aa25ef5b9ecb771a0f698fc5377bfe81b 100644
+--- a/adb/daemon/usb_legacy.cpp
++++ b/adb/daemon/usb_legacy.cpp
+@@ -296,11 +296,58 @@ usb_handle* create_usb_handle(unsigned num_bufs, unsigned io_size) {
+     return h;
+ }
+ 
++// Samsung f_adb exposes a single O_RDWR endpoint. Its receive requests
++// are limited to 4096 bytes. Q transport_usb checks byte counts on success.
++static int gadget_read(usb_handle* h, void* data, int len, bool) {
++    auto* out = static_cast<char*>(data);
++    for (int done = 0; done < len; ) {
++        int count = std::min(len - done, 4096);
++        if (adb_read(h->bulk_out, out + done, count) != count || h->kicked) return -1;
++        done += count;
++    }
++    return len;
++}
++
++static int gadget_write(usb_handle* h, const void* data, int len) {
++    if (adb_write(h->bulk_out, data, len) != len || h->kicked) return -1;
++    return len;
++}
++
++static void gadget_kick(usb_handle* h) {
++    h->kicked = true;
++    TEMP_FAILURE_RETRY(dup2(dummy_fd.get(), h->bulk_out.get()));
++}
++
++static void gadget_open_thread(usb_handle* h) {
++    adb_thread_setname("adb f_adb");
++    for (;;) {
++        std::unique_lock<std::mutex> lock(h->lock);
++        h->notify.wait(lock, [h] { return h->open_new_connection; });
++        h->open_new_connection = false;
++        lock.unlock();
++        for (;;) {
++            h->bulk_out.reset(adb_open("/dev/android_adb", O_RDWR | O_CLOEXEC));
++            if (h->bulk_out.get() >= 0) break;
++            std::this_thread::sleep_for(1s);
++        }
++        register_usb_transport(h, nullptr, nullptr, 1);
++    }
++}
++
+ void usb_init_legacy() {
+     D("[ usb_init - using legacy FunctionFS ]");
+     dummy_fd.reset(adb_open("/dev/null", O_WRONLY | O_CLOEXEC));
+     CHECK_NE(-1, dummy_fd.get());
+ 
++    if (access("/dev/android_adb", F_OK) == 0) {
++        auto* h = new usb_handle();
++        h->read = gadget_read;
++        h->write = gadget_write;
++        h->kick = gadget_kick;
++        h->close = usb_ffs_close;
++        std::thread(gadget_open_thread, h).detach();
++        return;
++    }
+     std::thread(usb_legacy_ffs_open_thread, create_usb_handle(USB_FFS_NUM_BUFS, USB_FFS_BULK_SIZE))
+             .detach();
+ }

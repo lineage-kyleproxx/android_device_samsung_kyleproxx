@@ -1,0 +1,55 @@
+From: kyleproxx contributors <noreply@github.com>
+Subject: [PATCH] kyleproxx: Limit legacy text relocations to shipped Hawaii binaries
+
+Rebased for LineageOS 17.1 from the kyleproxx Pie series.
+
+---
+diff --git a/linker/linker.cpp b/linker/linker.cpp
+index 6941fde20ace4fe304a52147b236ca9616e35e5f..3bde6d75be741447a7fa549adf4921287e5c2c3b 100644
+--- a/linker/linker.cpp
++++ b/linker/linker.cpp
+@@ -3971,9 +3971,42 @@ bool soinfo::link_image(const soinfo_list_t& global_group, const soinfo_list_t&
+ 
+ #if !defined(__LP64__)
+   if (has_text_relocations) {
+-    // Fail if app is targeting M or above.
++    // Limit this exception to GT-S7580 system image blobs with DT_TEXTREL.
++    const char* path = get_realpath();
++    const char* vendor_path = nullptr;
++    if (!strncmp(path, "/system/vendor/", 15)) vendor_path = path + 15;
++    if (!strncmp(path, "/vendor/", 8)) vendor_path = path + 8;
++    static constexpr const char* legacy_blobs[] = {
++        "lib/lib_Samsung_Resampler.so",
++        "lib/libbrcmaacenc.so",
++        "lib/libbrcmamrnbaridec.so",
++        "lib/libbrcmamrnbarienc.so",
++        "lib/libbrcmamrwbaridec.so",
++        "lib/libbrcmamrwbarienc.so",
++        "lib/libbrcmheaacdecoder.so",
++        "lib/libbrcmmp3dec.so",
++        "lib/libbrcmmp3enc.so",
++        "lib/libh263_dec_p3.so",
++        "lib/libh263_enc_p3.so",
++        "lib/libh264_dec_bp.so",
++        "lib/libh264_dec_hp.so",
++        "lib/libmpeg4_dec_asp.so",
++        "lib/libmpeg4_enc_sp.so",
++        "lib/libsAMRNB.so",
++        "lib/libsAMRWB.so",
++        "lib/libsthmb.so",
++    };
++    bool legacy = false;
++    if (vendor_path != nullptr) {
++      for (const char* blob : legacy_blobs) {
++        if (!strcmp(vendor_path, blob)) {
++          legacy = true;
++          break;
++        }
++      }
++    }
+     int app_target_api_level = get_application_target_sdk_version();
+-    if (app_target_api_level >= __ANDROID_API_M__) {
++    if (app_target_api_level >= __ANDROID_API_M__ && !legacy) {
+       DL_ERR_AND_LOG("\"%s\" has text relocations (https://android.googlesource.com/platform/"
+                      "bionic/+/master/android-changes-for-ndk-developers.md#Text-Relocations-"
+                      "Enforced-for-API-level-23)", get_realpath());

@@ -1,19 +1,11 @@
-From deac53c49348ee303f6f84b2636e700556d782d4 Mon Sep 17 00:00:00 2001
 From: kyleproxx contributors <noreply@github.com>
-Date: Sat, 19 Dec 2026 19:54:04 +0100
-Subject: [PATCH] Bluetooth: Bind the kyleproxx tuner to the system FM service
+Subject: [PATCH] kyleproxx: Broker FM control through the system UID service
+
+Rebased for LineageOS 17.1 from the kyleproxx Pie series.
 
 ---
- Android.mk                                    |   1 +
- AndroidManifest.xml                           |   3 +
- ...oid_bluetooth_btservice_AdapterService.cpp |   9 ++
- .../bluetooth/btservice/AdapterService.java   |   1 +
- .../bluetooth/btservice/KyleFmService.java    | 126 ++++++++++++++++++
- 5 files changed, 140 insertions(+)
- create mode 100644 src/com/android/bluetooth/btservice/KyleFmService.java
-
 diff --git a/Android.mk b/Android.mk
-index 5d3db9a..fd21ed2 100644
+index 1f73091adc1caff4920bbb63c22eb0f6442ace6f..adc022b14f04010be1adbac1425c2a7c8faedd2e 100644
 --- a/Android.mk
 +++ b/Android.mk
 @@ -20,6 +20,7 @@ LOCAL_USE_AAPT2 := true
@@ -25,25 +17,25 @@ index 5d3db9a..fd21ed2 100644
          bluetooth.mapsapi \
          sap-api-java-static \
 diff --git a/AndroidManifest.xml b/AndroidManifest.xml
-index b24064f..0dd6524 100644
+index 99272a426b939c9584a71db17763ac19d612f270..9939e522ade4145f3a45630d6ab2b00337af5d7f 100644
 --- a/AndroidManifest.xml
 +++ b/AndroidManifest.xml
-@@ -81,6 +81,9 @@
-         android:directBootAware="true"
-         android:defaultToDeviceProtectedStorage="true">
+@@ -83,6 +83,9 @@
+         android:defaultToDeviceProtectedStorage="true"
+         android:requestLegacyExternalStorage="true">
          <uses-library android:name="javax.obex" />
 +        <service android:name=".btservice.KyleFmService"
-+            android:permission="android.permission.BLUETOOTH_PRIVILEGED"
++            android:permission="android.permission.MODIFY_AUDIO_ROUTING"
 +            android:process="@string/process" android:exported="true" />
          <provider android:name=".opp.BluetoothOppProvider"
              android:authorities="com.android.bluetooth.opp"
              android:exported="true"
 diff --git a/jni/com_android_bluetooth_btservice_AdapterService.cpp b/jni/com_android_bluetooth_btservice_AdapterService.cpp
-index 8faf670..944c558 100644
+index aa0a13d46283c4275b9491904fa168c79263cd55..0bdd82c52f48b770ddfaef9809cee44d50162a92 100644
 --- a/jni/com_android_bluetooth_btservice_AdapterService.cpp
 +++ b/jni/com_android_bluetooth_btservice_AdapterService.cpp
-@@ -1218,7 +1218,16 @@ static void interopDatabaseAddNative(JNIEnv* env, jobject obj, int feature,
-   env->ReleaseByteArrayElements(address, addr, 0);
+@@ -1239,7 +1239,16 @@ static jbyteArray obfuscateAddressNative(JNIEnv* env, jobject obj,
+   return output_bytes;
  }
  
 +static jint kyleFmNative(JNIEnv*, jobject, jint value) {
@@ -58,12 +50,12 @@ index 8faf670..944c558 100644
 +    {"kyleFmNative", "(I)I", (void*)kyleFmNative},
      /* name, signature, funcPtr */
      {"classInitNative", "()V", (void*)classInitNative},
-     {"initNative", "(Z)Z", (void*)initNative},
+     {"initNative", "(ZZZ)Z", (void*)initNative},
 diff --git a/src/com/android/bluetooth/btservice/AdapterService.java b/src/com/android/bluetooth/btservice/AdapterService.java
-index a14f8d6..086844f 100644
+index 867f337bf8ca7465311919bac14acfefb6033ef6..4fdae66973c9b541ab4b07648afd95e7830603da 100644
 --- a/src/com/android/bluetooth/btservice/AdapterService.java
 +++ b/src/com/android/bluetooth/btservice/AdapterService.java
-@@ -2620,6 +2620,7 @@ public class AdapterService extends Service {
+@@ -3016,6 +3016,7 @@ public class AdapterService extends Service {
  
      private native void alarmFiredNative();
  
@@ -73,7 +65,7 @@ index a14f8d6..086844f 100644
      private native byte[] dumpMetricsNative();
 diff --git a/src/com/android/bluetooth/btservice/KyleFmService.java b/src/com/android/bluetooth/btservice/KyleFmService.java
 new file mode 100644
-index 0000000..8a888a6
+index 0000000000000000000000000000000000000000..8a888a640431c1a4f68cd9f3d9a86e791873c297
 --- /dev/null
 +++ b/src/com/android/bluetooth/btservice/KyleFmService.java
 @@ -0,0 +1,126 @@
@@ -203,6 +195,3 @@ index 0000000..8a888a6
 +        super.onDestroy();
 +    }
 +}
--- 
-2.56.1
-

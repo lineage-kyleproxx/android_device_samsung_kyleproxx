@@ -1,32 +1,14 @@
-From e58d6373c062623868c014ed48de815e200be747 Mon Sep 17 00:00:00 2001
-From: kylepro-port <kylepro-port@localhost>
-Date: Wed, 16 Dec 2026 21:11:08 +0100
-Subject: [PATCH] stagefright: Add support for Broadcom Hawaii OMX components
+From: kyleproxx contributors <noreply@github.com>
+Subject: [PATCH] kyleproxx: Handle Hawaii OMX port formats, usage queries and YUYV strides
 
-TARGET_USES_BRCM_HAWAII_OMX := true enables workarounds for the
-KitKat-era OMX.brcm.* components of BCM21664/BCM21654 devices:
-- the decoders report OMX_COLOR_FormatYCbYCr but output planar YUV420
-  into YV12 gralloc buffers
-- the H.264 hardware decoder needs input buffers for a full 720p frame
-- they do not handle priority, operating-rate or consumer-usage queries
+Rebased for LineageOS 17.1 from the kyleproxx Pie series.
 
-All workarounds only apply to components named OMX.brcm.*.
-ColorConverter also gains a YUYV (YCbYCr) to RGB565 path for thumbnails.
-
-Reworked from the BroadcomOreo lineage-15.1 patches; the MPEG4Writer
-timestamp and audioflinger changes were not carried over.
 ---
- media/libstagefright/ACodec.cpp               | 78 +++++++++++++++++--
- media/libstagefright/Android.bp               |  3 +
- .../colorconversion/ColorConverter.cpp        | 70 +++++++++++++++++
- .../media/stagefright/ColorConverter.h        |  3 +
- 4 files changed, 149 insertions(+), 5 deletions(-)
-
 diff --git a/media/libstagefright/ACodec.cpp b/media/libstagefright/ACodec.cpp
-index 014dfa9..cbb6536 100644
+index 55e8130e48e8f00bf25a5935f5d4074df98f32e5..a24b4a2bb2dd004f01c6f6488751e21c06eeb6a0 100644
 --- a/media/libstagefright/ACodec.cpp
 +++ b/media/libstagefright/ACodec.cpp
-@@ -60,6 +60,16 @@
+@@ -61,6 +61,16 @@
  #include "include/SharedMemoryBuffer.h"
  #include <media/stagefright/omx/OMXUtils.h>
  
@@ -74,20 +56,20 @@ index 014dfa9..cbb6536 100644
              mRotationDegrees,
              usage,
              reconnect);
-@@ -1766,7 +1793,11 @@ status_t ACodec::configureCodec(
-         }
+@@ -1771,7 +1798,11 @@ status_t ACodec::configureCodec(
  
-         uint32_t usageBits;
--        if (mOMXNode->getParameter(
-+        bool queryUsageBits = true;
+         if (mode != IOMX::kPortModePresetByteBuffer) {
+             uint32_t usageBits;
+-            if (mOMXNode->getParameter(
++            if (
 +#ifdef BRCM_HAWAII_OMX
-+        queryUsageBits = !IsBrcmHawaiiComponent(mComponentName.c_str());
++                    !IsBrcmHawaiiComponent(mComponentName.c_str()) &&
 +#endif
-+        if (queryUsageBits && mOMXNode->getParameter(
-                 (OMX_INDEXTYPE)OMX_IndexParamConsumerUsageBits,
-                 &usageBits, sizeof(usageBits)) == OK) {
-             inputFormat->setInt32(
-@@ -2263,8 +2294,20 @@ status_t ACodec::configureCodec(
++                    mOMXNode->getParameter(
+                     (OMX_INDEXTYPE)OMX_IndexParamConsumerUsageBits,
+                     &usageBits, sizeof(usageBits)) == OK) {
+                 inputFormat->setInt32(
+@@ -2286,8 +2317,20 @@ status_t ACodec::configureCodec(
          err = OK; // ignore error
      }
  
@@ -109,7 +91,7 @@ index 014dfa9..cbb6536 100644
          err = setPriority(priority);
          err = OK; // ignore error
      }
-@@ -2275,7 +2318,7 @@ status_t ACodec::configureCodec(
+@@ -2298,7 +2341,7 @@ status_t ACodec::configureCodec(
          msg->findInt32("operating-rate", &rateInt);
          rateFloat = (float)rateInt;  // 16MHz (FLINTMAX) is OK for upper bound.
      }
@@ -118,7 +100,7 @@ index 014dfa9..cbb6536 100644
          err = setOperatingRate(rateFloat, mIsVideo);
          err = OK; // ignore errors
      }
-@@ -3103,6 +3146,13 @@ status_t ACodec::setVideoPortFormatType(
+@@ -3177,6 +3220,13 @@ status_t ACodec::setVideoPortFormatType(
      format.nIndex = 0;
      bool found = false;
  
@@ -132,7 +114,7 @@ index 014dfa9..cbb6536 100644
      for (OMX_U32 index = 0; index <= kMaxIndicesToCheck; ++index) {
          format.nIndex = index;
          status_t err = mOMXNode->getParameter(
-@@ -3204,6 +3254,14 @@ status_t ACodec::setSupportedOutputFormat(bool getLegacyFlexibleFormat) {
+@@ -3278,6 +3328,14 @@ status_t ACodec::setSupportedOutputFormat(bool getLegacyFlexibleFormat) {
          if (format.eCompressionFormat != OMX_VIDEO_CodingUnused) {
              return OMX_ErrorBadParameter;
          }
@@ -147,7 +129,20 @@ index 014dfa9..cbb6536 100644
          if (!getLegacyFlexibleFormat) {
              break;
          }
-@@ -7357,7 +7415,11 @@ status_t ACodec::setParameters(const sp<AMessage> &params) {
+@@ -6954,7 +7012,11 @@ status_t ACodec::LoadedState::setupInputSurface() {
+     }
+ 
+     uint32_t usageBits;
+-    if (mCodec->mOMXNode->getParameter(
++    if (
++#ifdef BRCM_HAWAII_OMX
++            !IsBrcmHawaiiComponent(mCodec->mComponentName.c_str()) &&
++#endif
++            mCodec->mOMXNode->getParameter(
+             (OMX_INDEXTYPE)OMX_IndexParamConsumerUsageBits,
+             &usageBits, sizeof(usageBits)) == OK) {
+         mCodec->mInputFormat->setInt32(
+@@ -7565,7 +7627,11 @@ status_t ACodec::setParameters(const sp<AMessage> &params) {
          params->findInt32("operating-rate", &rateInt);
          rateFloat = (float) rateInt; // 16MHz (FLINTMAX) is OK for upper bound.
      }
@@ -160,7 +155,7 @@ index 014dfa9..cbb6536 100644
          status_t err = setOperatingRate(rateFloat, mIsVideo);
          if (err != OK) {
              ALOGI("Failed to set parameter 'operating-rate' (err %d)", err);
-@@ -8422,6 +8484,12 @@ status_t ACodec::queryCapabilities(
+@@ -8684,6 +8750,12 @@ status_t ACodec::queryCapabilities(
                      &flexibleEquivalent)) {
                  caps->addColorFormat(flexibleEquivalent);
              }
@@ -174,24 +169,26 @@ index 014dfa9..cbb6536 100644
  
              if (index == kMaxIndicesToCheck) {
 diff --git a/media/libstagefright/Android.bp b/media/libstagefright/Android.bp
-index d8f96fd..b6fc3ce 100644
+index 7eab230bb781036dbd720e2ab17ab0df63c4d72c..3c30a7a9c12fa96d69f501de0dfe0d653a55e33a 100644
 --- a/media/libstagefright/Android.bp
 +++ b/media/libstagefright/Android.bp
-@@ -217,6 +217,9 @@ cc_library_shared {
-             target_omx_legacy_rescaling: {
-                 cppflags: ["-DUSE_LEGACY_RESCALING"],
-             },
+@@ -245,6 +245,11 @@ cc_library {
+     version_script: "exports.lds",
+ 
+     product_variables: {
++        lineage: {
 +            uses_brcm_hawaii_omx: {
 +                cppflags: ["-DBRCM_HAWAII_OMX"],
 +            },
-         },
-     },
- 
++        },
+         debuggable: {
+             // enable experiments only in userdebug and eng builds
+             cflags: ["-DENABLE_STAGEFRIGHT_EXPERIMENTS"],
 diff --git a/media/libstagefright/colorconversion/ColorConverter.cpp b/media/libstagefright/colorconversion/ColorConverter.cpp
-index 94356b0..02533ca 100644
+index c491d8043bf1f4f0aad430975e9ff5d1031d1954..6ae34265f5adac2810a3fd7323096ae2fc6fec9b 100644
 --- a/media/libstagefright/colorconversion/ColorConverter.cpp
 +++ b/media/libstagefright/colorconversion/ColorConverter.cpp
-@@ -53,6 +53,70 @@ ColorConverter::ColorConverter(
+@@ -73,6 +73,70 @@ ColorConverter::ColorConverter(
        mClip(NULL) {
  }
  
@@ -201,17 +198,17 @@ index 94356b0..02533ca 100644
 +        const BitmapParams &src, const BitmapParams &dst) {
 +    uint8_t *kAdjustedClip = initClip();
 +
-+    if (!((src.mCropLeft & 1) == 0
++    if (!((src.mCropLeft & 1) == 0 && (src.cropWidth() & 1) == 0
 +            && src.cropWidth() == dst.cropWidth()
 +            && src.cropHeight() == dst.cropHeight())) {
 +        return ERROR_UNSUPPORTED;
 +    }
 +
 +    uint16_t *dst_ptr = (uint16_t *)dst.mBits
-+        + dst.mCropTop * dst.mWidth + dst.mCropLeft;
++        + dst.mCropTop * (dst.mStride / 2) + dst.mCropLeft;
 +
 +    const uint8_t *src_ptr = (const uint8_t *)src.mBits
-+        + (src.mCropTop * src.mWidth + src.mCropLeft) * 2;
++        + src.mCropTop * src.mStride + src.mCropLeft * 2;
 +
 +    for (size_t y = 0; y < src.cropHeight(); ++y) {
 +        for (size_t x = 0; x < src.cropWidth(); x += 2) {
@@ -252,8 +249,8 @@ index 94356b0..02533ca 100644
 +            }
 +        }
 +
-+        src_ptr += src.mWidth * 2;
-+        dst_ptr += dst.mWidth;
++        src_ptr += src.mStride;
++        dst_ptr += dst.mStride / 2;
 +    }
 +
 +    return OK;
@@ -262,7 +259,7 @@ index 94356b0..02533ca 100644
  ColorConverter::~ColorConverter() {
      delete[] mClip;
      mClip = NULL;
-@@ -71,6 +135,7 @@ bool ColorConverter::isValid() const {
+@@ -91,6 +155,7 @@ bool ColorConverter::isValid() const {
                      || mDstFormat == OMX_COLOR_Format32bitBGRA8888;
  
          case OMX_COLOR_FormatCbYCrY:
@@ -270,15 +267,15 @@ index 94356b0..02533ca 100644
          case OMX_QCOM_COLOR_FormatYVU420SemiPlanar:
          case OMX_TI_COLOR_FormatYUV420PackedSemiPlanar:
              return mDstFormat == OMX_COLOR_Format16bitRGB565;
-@@ -128,6 +193,7 @@ ColorConverter::BitmapParams::BitmapParams(
- 
-     case OMX_COLOR_FormatYUV420Planar:
-     case OMX_COLOR_FormatCbYCrY:
+@@ -146,6 +211,7 @@ ColorConverter::BitmapParams::BitmapParams(
+     switch(mColorFormat) {
+     case OMX_COLOR_Format16bitRGB565:
+     case OMX_COLOR_FormatYUV420Planar16:
 +    case OMX_COLOR_FormatYCbYCr:
-     case OMX_QCOM_COLOR_FormatYVU420SemiPlanar:
-     case OMX_COLOR_FormatYUV420SemiPlanar:
-     case OMX_TI_COLOR_FormatYUV420PackedSemiPlanar:
-@@ -204,6 +270,10 @@ status_t ColorConverter::convert(
+     case OMX_COLOR_FormatCbYCrY:
+         mBpp = 2;
+         mStride = 2 * mWidth;
+@@ -239,6 +305,10 @@ status_t ColorConverter::convert(
              err = convertCbYCrY(src, dst);
              break;
  
@@ -290,10 +287,10 @@ index 94356b0..02533ca 100644
              err = convertQCOMYUV420SemiPlanar(src, dst);
              break;
 diff --git a/media/libstagefright/include/media/stagefright/ColorConverter.h b/media/libstagefright/include/media/stagefright/ColorConverter.h
-index 2d06111..897e708 100644
+index 75b0d8e98f5a2d4670ef0d9babcf0086032ae0ab..fb92933ea03b80ae07ac8d662d06d1c5261f8858 100644
 --- a/media/libstagefright/include/media/stagefright/ColorConverter.h
 +++ b/media/libstagefright/include/media/stagefright/ColorConverter.h
-@@ -72,6 +72,9 @@ private:
+@@ -84,6 +84,9 @@ private:
      status_t convertCbYCrY(
              const BitmapParams &src, const BitmapParams &dst);
  
@@ -303,6 +300,3 @@ index 2d06111..897e708 100644
      status_t convertYUV420Planar(
              const BitmapParams &src, const BitmapParams &dst);
  
--- 
-2.43.0
-

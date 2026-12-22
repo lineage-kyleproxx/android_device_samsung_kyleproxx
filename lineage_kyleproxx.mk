@@ -14,25 +14,19 @@
 # limitations under the License.
 #
 
-# Inherit from those products. Most specific first.
-$(call inherit-product, $(SRC_TARGET_DIR)/product/full_base_telephony.mk)
-
-# Inherit device configuration
+# full_base_telephony.mk would overwrite the Go handheld feature set.
+$(call inherit-product, $(SRC_TARGET_DIR)/product/aosp_base.mk)
+$(call inherit-product, $(SRC_TARGET_DIR)/product/telephony.mk)
+PRODUCT_PROPERTY_OVERRIDES += keyguard.no_require_sim=true
+$(call inherit-product, vendor/lineage/config/common_mini_phone.mk)
 $(call inherit-product, device/samsung/kyleproxx/device.mk)
 
-# Inherit some common Lineage stuff.
-$(call inherit-product, vendor/lineage/config/common_full_phone.mk)
-
-# Device identifier. This must come after all inclusions
 PRODUCT_NAME := lineage_kyleproxx
 PRODUCT_DEVICE := kyleproxx
 PRODUCT_BRAND := samsung
 PRODUCT_MANUFACTURER := samsung
-# Default to the single-SIM port. Set KYLEPROXX_MODEL for a GT-S7582 build.
-KYLEPROXX_MODEL ?= GT-S7580
-PRODUCT_MODEL := $(KYLEPROXX_MODEL)
+PRODUCT_MODEL := GT-S7580
 PRODUCT_CHARACTERISTICS := phone
 
-PRODUCT_BUILD_PROP_OVERRIDES += \
-    PRODUCT_NAME=kyleproxx \
-    TARGET_DEVICE=kyleprods
+# Keep the original hardware identity for the legacy HALs.
+PRODUCT_BUILD_PROP_OVERRIDES += PRODUCT_NAME=kyleproxx TARGET_DEVICE=kyleprods

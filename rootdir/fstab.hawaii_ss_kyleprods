@@ -3,7 +3,7 @@
 # specify MF_CHECK, and must come before any filesystems that do specify MF_CHECK
 
 # <src>                                             <mnt_point>         <type>  <mnt_flags and options>                                                         <fs_mgr_flags>
-/dev/block/platform/sdhci.1/by-name/system          /system             ext4    ro,noatime,noauto_da_alloc                                                      wait
+/dev/block/platform/sdhci.1/by-name/system          /system             ext4    ro,noatime,noauto_da_alloc                                                      wait,first_stage_mount
 /dev/block/platform/sdhci.1/by-name/efs             /efs                ext4    noatime,nosuid,nodev,journal_async_commit,errors=panic                          wait,check
 /dev/block/platform/sdhci.1/by-name/CSC             /cache              ext4    noatime,nosuid,nodev,discard,journal_async_commit,errors=panic                  wait,check
 /dev/block/platform/sdhci.1/by-name/KERNEL          /boot               emmc    defaults                                                                        defaults
@@ -17,5 +17,5 @@
 /devices/platform/sdhci.0/mmc_host/mmc2*            auto                vfat    defaults                                                                        voldmanaged=sdcard1:auto,encryptable=userdata
 
 # ZRAM (256 MB)
-# Pie defaults to zero. A negative value skips the absent max_comp_streams node.
+# fs_mgr defaults to zero. A negative value skips the absent max_comp_streams node.
 /dev/block/zram0                                    none                swap    defaults                                                                        zramsize=268435456,max_comp_streams=-1

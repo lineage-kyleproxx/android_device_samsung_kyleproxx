@@ -1,6 +1,6 @@
 # All blobs are taken from GT-S7580 stock firmware (S7580XXUBOL1),
 # paths are relative to /system of the stock image.
-# kyleproxx Android 9: everything device-specific goes to /system/vendor.
+# kyleproxx Android 10: everything device-specific goes to /system/vendor.
 
 # Audio
 etc/asound.conf

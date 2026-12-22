@@ -1,0 +1,19 @@
+From: kyleproxx contributors <noreply@github.com>
+Subject: [PATCH] kyleproxx: Publish recording state to worker threads
+
+Rebased for LineageOS 17.1 from the kyleproxx Pie series.
+
+---
+diff --git a/app/src/main/java/org/lineageos/recorder/sounds/SoundRecorderService.java b/app/src/main/java/org/lineageos/recorder/sounds/SoundRecorderService.java
+index 17a279e1384d0b9fa1b8770ea3761c5a22e0b165..e9cdcaf08842fb834d6501e0e636a248e6a8316e 100644
+--- a/app/src/main/java/org/lineageos/recorder/sounds/SoundRecorderService.java
++++ b/app/src/main/java/org/lineageos/recorder/sounds/SoundRecorderService.java
+@@ -81,7 +81,7 @@ public class SoundRecorderService extends Service implements MediaProviderHelper
+     private Thread mRecordThread;
+     private Thread mVisualizerThread;
+     private byte[] mData;
+-    private RecorderStatus mStatus = RecorderStatus.STOPPED;
++    private volatile RecorderStatus mStatus = RecorderStatus.STOPPED;
+     private NotificationManager mNotificationManager;
+     private final BroadcastReceiver mShutdownReceiver = new BroadcastReceiver() {
+         @Override
