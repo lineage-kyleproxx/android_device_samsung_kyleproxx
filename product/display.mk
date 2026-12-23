@@ -10,9 +10,10 @@ PRODUCT_PACKAGES += \
     android.hardware.graphics.mapper@2.0-impl \
     android.hardware.renderscript@1.0-impl
 
+# Keep Q SkiaGL as the default. See README for the experimental opengl mode.
 PRODUCT_PROPERTY_OVERRIDES += \
     ro.opengles.version=131072 \
-    debug.hwui.renderer=opengl \
+    debug.hwui.renderer=skiagl \
     ro.sf.disable_hwc_overlays=1 \
     debug.hwui.use_buffer_age=false \
     ro.zygote.disable_gl_preload=true \

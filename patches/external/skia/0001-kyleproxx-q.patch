@@ -1,0 +1,27 @@
+From f40ff31d0a1317a41288f5a6204a5b1f4016faef Mon Sep 17 00:00:00 2001
+From: noel noel <notnoel12345678@gmail.com>
+Date: Wed, 23 Dec 2026 17:48:53 +0100
+Subject: [PATCH] Skia: Expose clip antialiasing to the HWUI GLES path via
+ SkCanvasPriv
+
+---
+ src/core/SkCanvasPriv.h | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/src/core/SkCanvasPriv.h b/src/core/SkCanvasPriv.h
+index 0c3a2d8..4c66d39 100644
+--- a/src/core/SkCanvasPriv.h
++++ b/src/core/SkCanvasPriv.h
+@@ -25,6 +25,9 @@ private:
+ 
+ class SkCanvasPriv {
+ public:
++    // Direct window clears must never overwrite fractional clip coverage.
++    static bool IsClipAA(const SkCanvas* canvas) { return canvas->androidFramework_isClipAA(); }
++
+     enum {
+         kDontClipToLayer_SaveLayerFlag = SkCanvas::kDontClipToLayer_PrivateSaveLayerFlag,
+     };
+-- 
+2.56.1
+

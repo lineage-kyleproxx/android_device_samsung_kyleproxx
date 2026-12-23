@@ -1,0 +1,458 @@
+From 1b07e3b36bad6a9eb12860f1a285ab1417d11385 Mon Sep 17 00:00:00 2001
+From: noel noel <notnoel12345678@gmail.com>
+Date: Wed, 23 Dec 2026 17:48:53 +0100
+Subject: [PATCH] HWUI: Backport Pie GLES window clears and add direct
+ background fills on Q
+
+Select the hybrid renderer with debug.hwui.renderer=opengl. Keep Q display list replay for all other operations and share EGL resources with SkiaGL.
+---
+ Android.bp                       |   1 +
+ HardwareBitmapUploader.cpp       |   6 +-
+ Properties.cpp                   |   3 +
+ Properties.h                     |   6 +-
+ Readback.cpp                     |   2 +-
+ RecordingCanvas.cpp              |   9 ++-
+ WebViewFunctorManager.cpp        |   1 +
+ pipeline/skia/SkiaPipeline.cpp   |  12 +++-
+ renderthread/CacheManager.cpp    |   2 +-
+ renderthread/CanvasContext.cpp   |   4 ++
+ renderthread/LegacyGlFrame.cpp   | 103 +++++++++++++++++++++++++++++++
+ renderthread/LegacyGlFrame.h     |  55 +++++++++++++++++
+ renderthread/RenderThread.cpp    |   5 +-
+ surfacetexture/ImageConsumer.cpp |   6 +-
+ 14 files changed, 198 insertions(+), 17 deletions(-)
+ create mode 100644 renderthread/LegacyGlFrame.cpp
+ create mode 100644 renderthread/LegacyGlFrame.h
+
+diff --git a/libs/hwui/Android.bp b/libs/hwui/Android.bp
+index ebba4cb..a9774b9 100644
+--- a/libs/hwui/Android.bp
++++ b/libs/hwui/Android.bp
+@@ -177,6 +177,7 @@ cc_defaults {
+         "renderstate/RenderState.cpp",
+         "renderthread/CacheManager.cpp",
+         "renderthread/CanvasContext.cpp",
++        "renderthread/LegacyGlFrame.cpp",
+         "renderthread/DrawFrameTask.cpp",
+         "renderthread/EglManager.cpp",
+         "renderthread/ReliableSurface.cpp",
+diff --git a/libs/hwui/HardwareBitmapUploader.cpp b/libs/hwui/HardwareBitmapUploader.cpp
+index 9bb6031..5b69551 100644
+--- a/libs/hwui/HardwareBitmapUploader.cpp
++++ b/libs/hwui/HardwareBitmapUploader.cpp
+@@ -375,8 +375,7 @@ static void createUploader(bool usingGL) {
+ sk_sp<Bitmap> HardwareBitmapUploader::allocateHardwareBitmap(const SkBitmap& sourceBitmap) {
+     ATRACE_CALL();
+ 
+-    bool usingGL = uirenderer::Properties::getRenderPipelineType() ==
+-            uirenderer::RenderPipelineType::SkiaGL;
++    bool usingGL = uirenderer::Properties::usesGL();
+ 
+     FormatInfo format = determineFormat(sourceBitmap, usingGL);
+     if (!format.valid) {
+@@ -408,8 +407,7 @@ sk_sp<Bitmap> HardwareBitmapUploader::allocateHardwareBitmap(const SkBitmap& sou
+ }
+ 
+ void HardwareBitmapUploader::initialize() {
+-    bool usingGL = uirenderer::Properties::getRenderPipelineType() ==
+-            uirenderer::RenderPipelineType::SkiaGL;
++    bool usingGL = uirenderer::Properties::usesGL();
+     createUploader(usingGL);
+     sUploader->initialize();
+ }
+diff --git a/libs/hwui/Properties.cpp b/libs/hwui/Properties.cpp
+index af20c4f..27a90a2 100644
+--- a/libs/hwui/Properties.cpp
++++ b/libs/hwui/Properties.cpp
+@@ -177,6 +177,9 @@ RenderPipelineType Properties::peekRenderPipelineType() {
+     bool useVulkan = use_vulkan().value_or(false);
+     char prop[PROPERTY_VALUE_MAX];
+     property_get(PROPERTY_RENDERER, prop, useVulkan ? "skiavk" : "skiagl");
++    if (!strcmp(prop, "opengl")) {
++        return RenderPipelineType::OpenGL;
++    }
+     if (!strcmp(prop, "skiavk")) {
+         return RenderPipelineType::SkiaVulkan;
+     }
+diff --git a/libs/hwui/Properties.h b/libs/hwui/Properties.h
+index 71b07c9..32a587c 100644
+--- a/libs/hwui/Properties.h
++++ b/libs/hwui/Properties.h
+@@ -178,7 +178,7 @@ enum class ProfileType { None, Console, Bars };
+ 
+ enum class OverdrawColorSet { Default = 0, Deuteranomaly };
+ 
+-enum class RenderPipelineType { SkiaGL, SkiaVulkan, NotInitialized = 128 };
++enum class RenderPipelineType { SkiaGL, SkiaVulkan, OpenGL, NotInitialized = 128 };
+ 
+ /**
+  * Renderthread-only singleton which manages several static rendering properties. Most of these
+@@ -216,6 +216,10 @@ public:
+     static ProfileType getProfileType();
+     ANDROID_API static RenderPipelineType peekRenderPipelineType();
+     ANDROID_API static RenderPipelineType getRenderPipelineType();
++    static bool usesGL() {
++        const auto type = getRenderPipelineType();
++        return type == RenderPipelineType::SkiaGL || type == RenderPipelineType::OpenGL;
++    }
+ 
+     ANDROID_API static bool enableHighContrastText;
+ 
+diff --git a/libs/hwui/Readback.cpp b/libs/hwui/Readback.cpp
+index 89a9b99..c3ee831 100644
+--- a/libs/hwui/Readback.cpp
++++ b/libs/hwui/Readback.cpp
+@@ -106,7 +106,7 @@ CopyResult Readback::copyLayerInto(DeferredLayerUpdater* deferredLayer, SkBitmap
+ CopyResult Readback::copyImageInto(const sk_sp<SkImage>& image, Matrix4& texTransform,
+                                    const Rect& srcRect, SkBitmap* bitmap) {
+     ATRACE_CALL();
+-    if (Properties::getRenderPipelineType() == RenderPipelineType::SkiaGL) {
++    if (Properties::usesGL()) {
+         mRenderThread.requireGlContext();
+     } else {
+         mRenderThread.requireVkContext();
+diff --git a/libs/hwui/RecordingCanvas.cpp b/libs/hwui/RecordingCanvas.cpp
+index e58fbbe..6cae9e0 100644
+--- a/libs/hwui/RecordingCanvas.cpp
++++ b/libs/hwui/RecordingCanvas.cpp
+@@ -15,6 +15,7 @@
+  */
+ 
+ #include "RecordingCanvas.h"
++#include "renderthread/LegacyGlFrame.h"
+ 
+ #include "VectorDrawable.h"
+ 
+@@ -186,7 +187,9 @@ struct DrawPaint final : Op {
+     static const auto kType = Type::DrawPaint;
+     DrawPaint(const SkPaint& paint) : paint(paint) {}
+     SkPaint paint;
+-    void draw(SkCanvas* c, const SkMatrix&) const { c->drawPaint(paint); }
++    void draw(SkCanvas* c, const SkMatrix&) const {
++        if (!renderthread::LegacyGlFrame::fill(c, nullptr, paint)) c->drawPaint(paint);
++    }
+ };
+ struct DrawBehind final : Op {
+     static const auto kType = Type::DrawBehind;
+@@ -206,7 +209,9 @@ struct DrawRect final : Op {
+     DrawRect(const SkRect& rect, const SkPaint& paint) : rect(rect), paint(paint) {}
+     SkRect rect;
+     SkPaint paint;
+-    void draw(SkCanvas* c, const SkMatrix&) const { c->drawRect(rect, paint); }
++    void draw(SkCanvas* c, const SkMatrix&) const {
++        if (!renderthread::LegacyGlFrame::fill(c, &rect, paint)) c->drawRect(rect, paint);
++    }
+ };
+ struct DrawRegion final : Op {
+     static const auto kType = Type::DrawRegion;
+diff --git a/libs/hwui/WebViewFunctorManager.cpp b/libs/hwui/WebViewFunctorManager.cpp
+index 68541b4..8a982db 100644
+--- a/libs/hwui/WebViewFunctorManager.cpp
++++ b/libs/hwui/WebViewFunctorManager.cpp
+@@ -29,6 +29,7 @@ namespace android::uirenderer {
+ RenderMode WebViewFunctor_queryPlatformRenderMode() {
+     auto pipelineType = Properties::getRenderPipelineType();
+     switch (pipelineType) {
++        case RenderPipelineType::OpenGL:
+         case RenderPipelineType::SkiaGL:
+             return RenderMode::OpenGL_ES;
+         case RenderPipelineType::SkiaVulkan:
+diff --git a/libs/hwui/pipeline/skia/SkiaPipeline.cpp b/libs/hwui/pipeline/skia/SkiaPipeline.cpp
+index 1f9ab5a..c56211c 100644
+--- a/libs/hwui/pipeline/skia/SkiaPipeline.cpp
++++ b/libs/hwui/pipeline/skia/SkiaPipeline.cpp
+@@ -15,6 +15,7 @@
+  */
+ 
+ #include "SkiaPipeline.h"
++#include "renderthread/LegacyGlFrame.h"
+ 
+ #include <SkImageEncoder.h>
+ #include <SkImageInfo.h>
+@@ -308,7 +309,14 @@ void SkiaPipeline::renderFrame(const LayerUpdateQueue& layers, const SkRect& cli
+     std::unique_ptr<SkPictureRecorder> recorder;
+     SkCanvas* canvas = tryCapture(surface.get());
+ 
+-    renderFrameImpl(layers, clip, nodes, opaque, contentDrawBounds, canvas, preTransform);
++    {
++        const bool direct = Properties::getRenderPipelineType() == RenderPipelineType::OpenGL &&
++                canvas == surface->getCanvas() && !Properties::skpCaptureEnabled &&
++                !Properties::debugOverdraw && getSurfaceColorType() == kN32_SkColorType &&
++                mSurfaceColorSpace && mSurfaceColorSpace->isSRGB() && preTransform.isIdentity();
++        LegacyGlFrame frame(direct ? canvas : nullptr);
++        renderFrameImpl(layers, clip, nodes, opaque, contentDrawBounds, canvas, preTransform);
++    }
+ 
+     endCapture(surface.get());
+ 
+@@ -339,7 +347,7 @@ void SkiaPipeline::renderFrameImpl(const LayerUpdateQueue& layers, const SkRect&
+ 
+     // STOPSHIP: Revert, temporary workaround to clear always F16 frame buffer for b/74976293
+     if (!opaque || getSurfaceColorType() == kRGBA_F16_SkColorType) {
+-        canvas->clear(SK_ColorTRANSPARENT);
++        if (!LegacyGlFrame::clear(canvas)) canvas->clear(SK_ColorTRANSPARENT);
+     }
+ 
+     if (1 == nodes.size()) {
+diff --git a/libs/hwui/renderthread/CacheManager.cpp b/libs/hwui/renderthread/CacheManager.cpp
+index 1b638c1..55a71f3 100644
+--- a/libs/hwui/renderthread/CacheManager.cpp
++++ b/libs/hwui/renderthread/CacheManager.cpp
+@@ -186,7 +186,7 @@ void CacheManager::dumpMemoryUsage(String8& log, const RenderState* renderState)
+             log.appendFormat("  Layer Info:\n");
+         }
+ 
+-        const char* layerType = Properties::getRenderPipelineType() == RenderPipelineType::SkiaGL
++        const char* layerType = Properties::usesGL()
+                                         ? "GlLayer"
+                                         : "VkLayer";
+         size_t layerMemoryTotal = 0;
+diff --git a/libs/hwui/renderthread/CanvasContext.cpp b/libs/hwui/renderthread/CanvasContext.cpp
+index 827cced..5d2e00b 100644
+--- a/libs/hwui/renderthread/CanvasContext.cpp
++++ b/libs/hwui/renderthread/CanvasContext.cpp
+@@ -65,6 +65,9 @@ CanvasContext* CanvasContext::create(RenderThread& thread, bool translucent,
+     auto renderType = Properties::getRenderPipelineType();
+ 
+     switch (renderType) {
++        case RenderPipelineType::OpenGL:
++            ALOGI("HWUI OpenGL hybrid pipeline (direct GLES fills, SkiaGL fallback)");
++            [[fallthrough]];
+         case RenderPipelineType::SkiaGL:
+             return new CanvasContext(thread, translucent, rootRenderNode, contextFactory,
+                                      std::make_unique<skiapipeline::SkiaOpenGLPipeline>(thread));
+@@ -82,6 +85,7 @@ void CanvasContext::invokeFunctor(const RenderThread& thread, Functor* functor)
+     ATRACE_CALL();
+     auto renderType = Properties::getRenderPipelineType();
+     switch (renderType) {
++        case RenderPipelineType::OpenGL:
+         case RenderPipelineType::SkiaGL:
+             skiapipeline::SkiaOpenGLPipeline::invokeFunctor(thread, functor);
+             break;
+diff --git a/libs/hwui/renderthread/LegacyGlFrame.cpp b/libs/hwui/renderthread/LegacyGlFrame.cpp
+new file mode 100644
+index 0000000..ee9c93f
+--- /dev/null
++++ b/libs/hwui/renderthread/LegacyGlFrame.cpp
+@@ -0,0 +1,103 @@
++/*
++ * Copyright (C) 2015 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++// Adapted from Android 9 BakedOpRenderer::startFrame and clearColorBuffer.
++// Q still owns display lists, layers, functors, EGL and buffer swaps.
++#include "LegacyGlFrame.h"
++
++#include <GLES2/gl2.h>
++#include <GrContext.h>
++#include <SkCanvas.h>
++#include <SkCanvasPriv.h>
++#include <SkPaint.h>
++
++namespace android {
++namespace uirenderer {
++namespace renderthread {
++
++thread_local LegacyGlFrame* LegacyGlFrame::sFrame = nullptr;
++
++LegacyGlFrame::LegacyGlFrame(SkCanvas* canvas)
++        : mPrevious(sFrame), mCanvas(canvas),
++          mTarget(canvas ? canvas->internal_private_accessTopLayerRenderTargetContext() : nullptr) {
++    sFrame = mTarget ? this : nullptr;
++}
++
++LegacyGlFrame::~LegacyGlFrame() {
++    sFrame = mPrevious;
++}
++
++bool LegacyGlFrame::eligible(SkCanvas* canvas) {
++    return sFrame && canvas == sFrame->mCanvas && canvas->getGrContext() &&
++            canvas->internal_private_accessTopLayerRenderTargetContext() == sFrame->mTarget &&
++            canvas->isClipRect() && !SkCanvasPriv::IsClipAA(canvas);
++}
++
++void LegacyGlFrame::clearColorBuffer(SkCanvas* canvas, const SkIRect& bounds,
++                                     float r, float g, float b, float a) {
++    // Preserve ordering with pending Skia draws. Drop its cached GL state
++    // afterwards just as Q does when returning from a WebView GL functor.
++    canvas->flush();
++    glBindFramebuffer(GL_FRAMEBUFFER, 0);
++    const auto size = canvas->getBaseLayerSize();
++    if (bounds == SkIRect::MakeWH(size.width(), size.height())) {
++        glDisable(GL_SCISSOR_TEST);
++    } else {
++        glEnable(GL_SCISSOR_TEST);
++        glScissor(bounds.left(), size.height() - bounds.bottom(), bounds.width(), bounds.height());
++    }
++    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
++    glClearColor(r, g, b, a);
++    glClear(GL_COLOR_BUFFER_BIT);
++    canvas->getGrContext()->resetContext();
++}
++
++bool LegacyGlFrame::clear(SkCanvas* canvas) {
++    if (!eligible(canvas)) return false;
++    clearColorBuffer(canvas, canvas->getDeviceClipBounds(), 0, 0, 0, 0);
++    return true;
++}
++
++bool LegacyGlFrame::fill(SkCanvas* canvas, const SkRect* rect, const SkPaint& paint) {
++    // Avoid turning a long list of small draws into repeated GPU flushes.
++    // Only take a single large, pixel-aligned, opaque background per frame.
++    if (!sFrame || sFrame->mFilled || paint.getStyle() != SkPaint::kFill_Style ||
++        paint.getColor4f().fA != 1.0f || paint.getShader() || paint.getColorFilter() ||
++        paint.getMaskFilter() || paint.getImageFilter() || paint.getPathEffect() ||
++        paint.isDither() || (paint.getBlendMode() != SkBlendMode::kSrcOver &&
++                             paint.getBlendMode() != SkBlendMode::kSrc) ||
++        !eligible(canvas)) return false;
++
++    SkIRect bounds = canvas->getDeviceClipBounds();
++    if (rect) {
++        const auto& matrix = canvas->getTotalMatrix();
++        if (!matrix.isScaleTranslate() || rect->isEmpty()) return false;
++        SkRect mapped = matrix.mapRect(*rect);
++        if (!mapped.isFinite() || !mapped.intersect(SkRect::Make(bounds))) return false;
++        bounds = mapped.roundOut();
++        if (mapped != SkRect::Make(bounds)) return false;
++    }
++    const auto size = canvas->getBaseLayerSize();
++    if (bounds.width() * bounds.height() < size.width() * size.height() / 2) return false;
++    const auto color = paint.getColor4f();
++    clearColorBuffer(canvas, bounds, color.fR, color.fG, color.fB, 1);
++    sFrame->mFilled = true;
++    return true;
++}
++
++}  // namespace renderthread
++}  // namespace uirenderer
++}  // namespace android
+diff --git a/libs/hwui/renderthread/LegacyGlFrame.h b/libs/hwui/renderthread/LegacyGlFrame.h
+new file mode 100644
+index 0000000..138d6ee
+--- /dev/null
++++ b/libs/hwui/renderthread/LegacyGlFrame.h
+@@ -0,0 +1,55 @@
++/*
++ * Copyright (C) 2015 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#pragma once
++
++class SkCanvas;
++class SkPaint;
++struct SkRect;
++struct SkIRect;
++class GrRenderTargetContext;
++
++namespace android {
++namespace uirenderer {
++namespace renderthread {
++
++// Only the root EGL window may be addressed through framebuffer zero.
++// A scope on the render thread excludes layer updates and other canvases.
++class LegacyGlFrame final {
++public:
++    explicit LegacyGlFrame(SkCanvas* canvas);
++    ~LegacyGlFrame();
++    LegacyGlFrame(const LegacyGlFrame&) = delete;
++    LegacyGlFrame& operator=(const LegacyGlFrame&) = delete;
++
++    static bool clear(SkCanvas* canvas);
++    static bool fill(SkCanvas* canvas, const SkRect* rect, const SkPaint& paint);
++
++private:
++    static thread_local LegacyGlFrame* sFrame;
++    static bool eligible(SkCanvas* canvas);
++    static void clearColorBuffer(SkCanvas* canvas, const SkIRect& bounds,
++                                 float r, float g, float b, float a);
++
++    LegacyGlFrame* const mPrevious;
++    SkCanvas* const mCanvas;
++    GrRenderTargetContext* const mTarget;
++    bool mFilled = false;
++};
++
++}  // namespace renderthread
++}  // namespace uirenderer
++}  // namespace android
+diff --git a/libs/hwui/renderthread/RenderThread.cpp b/libs/hwui/renderthread/RenderThread.cpp
+index 71c5b53..1c68f6e 100644
+--- a/libs/hwui/renderthread/RenderThread.cpp
++++ b/libs/hwui/renderthread/RenderThread.cpp
+@@ -238,7 +238,7 @@ void RenderThread::initGrContextOptions(GrContextOptions& options) {
+ 
+ void RenderThread::destroyRenderingContext() {
+     mFunctorManager.onContextDestroyed();
+-    if (Properties::getRenderPipelineType() == RenderPipelineType::SkiaGL) {
++    if (Properties::usesGL()) {
+         if (mEglManager->hasEglContext()) {
+             setGrContext(nullptr);
+             mEglManager->destroy();
+@@ -258,6 +258,7 @@ void RenderThread::dumpGraphicsMemory(int fd) {
+     String8 pipeline;
+     auto renderType = Properties::getRenderPipelineType();
+     switch (renderType) {
++        case RenderPipelineType::OpenGL:
+         case RenderPipelineType::SkiaGL: {
+             mCacheManager->dumpMemoryUsage(cachesOutput, mRenderState);
+             pipeline.appendFormat("Skia (OpenGL)");
+@@ -424,7 +425,7 @@ bool RenderThread::isCurrent() {
+ 
+ void RenderThread::preload() {
+     // EGL driver is always preloaded only if HWUI renders with GL.
+-    if (Properties::getRenderPipelineType() == RenderPipelineType::SkiaGL) {
++    if (Properties::usesGL()) {
+         std::thread eglInitThread([]() { eglGetDisplay(EGL_DEFAULT_DISPLAY); });
+         eglInitThread.detach();
+     } else {
+diff --git a/libs/hwui/surfacetexture/ImageConsumer.cpp b/libs/hwui/surfacetexture/ImageConsumer.cpp
+index 17ee17d..fe3e2fa 100644
+--- a/libs/hwui/surfacetexture/ImageConsumer.cpp
++++ b/libs/hwui/surfacetexture/ImageConsumer.cpp
+@@ -220,8 +220,7 @@ sk_sp<SkImage> ImageConsumer::dequeueImage(bool* queueEmpty, SurfaceTexture& st,
+     int slot = item.mSlot;
+     if (item.mFence->isValid()) {
+         // Wait on the producer fence for the buffer to be ready.
+-        if (uirenderer::Properties::getRenderPipelineType() ==
+-            uirenderer::RenderPipelineType::SkiaGL) {
++        if (uirenderer::Properties::usesGL()) {
+             err = renderState.getRenderThread().eglManager().fenceWait(item.mFence);
+         } else {
+             err = renderState.getRenderThread().vulkanManager().fenceWait(
+@@ -240,8 +239,7 @@ sk_sp<SkImage> ImageConsumer::dequeueImage(bool* queueEmpty, SurfaceTexture& st,
+         // buffer before the outstanding accesses have completed.
+         sp<Fence> releaseFence;
+         EGLDisplay display = EGL_NO_DISPLAY;
+-        if (uirenderer::Properties::getRenderPipelineType() ==
+-            uirenderer::RenderPipelineType::SkiaGL) {
++        if (uirenderer::Properties::usesGL()) {
+             auto& eglManager = renderState.getRenderThread().eglManager();
+             display = eglManager.eglDisplay();
+             err = eglManager.createReleaseFence(st.mUseFenceSync, &mImageSlots[slot].eglFence(),
+-- 
+2.56.1
+

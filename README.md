@@ -65,3 +65,41 @@ Expect boot completion 1, SDK 29, low RAM true and an active zram device.
 Check display wake, calls and mobile data, storage, media capture and playback,
 Wi-Fi, Bluetooth, FM with wired headphones, sensors, GPS and USB on the phone.
 Results on Android 9 do not establish Android 10 compatibility.
+
+## Experimental OpenGL mode on Android 10
+
+The frameworks/base and external/skia patches are a partial port of Pie's
+BakedOpRenderer framebuffer clear logic. The default is still skiagl.
+Selecting opengl enables direct GLES clears and up to one opaque, solid,
+pixel-aligned background covering at least half the window per frame.
+The mode shares Q's EGL context, display lists, layers and WebView integration.
+Text, images and complex operations still use SkiaGL. This does not restore
+Pie's FrameBuilder. Extra GL flushes may make some workloads slower.
+
+Build both patches together with the normal patch script. On a userdebug
+build, test in a freshly started Settings process before changing any boot
+defaults. The property also affects other newly started HWUI processes.
+
+```sh
+adb shell setprop debug.hwui.renderer opengl
+adb shell am force-stop com.android.settings
+adb shell am start -W -a android.settings.SETTINGS
+adb shell dumpsys gfxinfo com.android.settings reset
+```
+
+Look for "HWUI OpenGL hybrid pipeline" in logcat for the new process.
+The message confirms mode selection. Individual operations can fall back.
+Scroll through Settings repeatedly, check for missing backgrounds, stale
+pixels, incorrect clips and flicker, then collect frame statistics.
+
+```sh
+adb shell dumpsys gfxinfo com.android.settings framestats > opengl.txt
+adb shell setprop debug.hwui.renderer skiagl
+adb shell am force-stop com.android.settings
+adb shell am start -W -a android.settings.SETTINGS
+adb shell dumpsys gfxinfo com.android.settings reset
+```
+
+Repeat the same gestures and save the comparison using
+`adb shell dumpsys gfxinfo com.android.settings framestats > skiagl.txt`.
+Reboot to return all processes to the build default.

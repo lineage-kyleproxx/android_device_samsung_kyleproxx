@@ -6,7 +6,7 @@ patches=$(cd "$(dirname "$0")" && pwd)
 top=${ANDROID_BUILD_TOP:-$(cd "$patches/../../../.." && pwd)}
 declare -a pending=()
 # Check every project before changing anything. Test actual content, not subjects.
-projects=(bionic frameworks/av frameworks/native hardware/samsung
+projects=(bionic external/skia frameworks/av frameworks/base frameworks/native hardware/samsung
           packages/apps/{Bluetooth,FMRadio,Jelly,Recorder,Settings}
           system/bt system/core vendor/lineage)
 for project in "${projects[@]}"; do
