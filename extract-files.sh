@@ -50,6 +50,12 @@ setup_vendor "$DEVICE" "$VENDOR" "$LINEAGE_ROOT" false "$CLEAN_VENDOR"
 
 extract "$MY_DIR"/proprietary-files.txt "$SRC" "$SECTION"
 
+# Android Q exposes ICU through libandroidicu in the runtime APEX.
+GLES="$LINEAGE_ROOT/vendor/$VENDOR/$DEVICE/proprietary/vendor/lib/egl/libGLES_hawaii.so"
+if [ -f "$GLES" ]; then
+    python3 "$MY_DIR/shims/fix-gles-icu.py" "$GLES"
+fi
+
 # The KitKat OMX registry discovers libOMX.* filenames with scandir().
 OMX_CORE="$LINEAGE_ROOT/vendor/$VENDOR/$DEVICE/proprietary/vendor/lib/libBrcmOMX_Core.so"
 if [ -f "$OMX_CORE" ]; then

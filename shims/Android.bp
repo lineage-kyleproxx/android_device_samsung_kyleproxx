@@ -37,13 +37,14 @@ cc_library_shared {
     shared_libs: ["liblog"],
 }
 
-// ICU 4.8 entry points (system/lib: libicuuc is not vendor-available)
+// Match the fixed-width DT_NEEDED replacement in fix-gles-icu.py.
+// Q exposes the runtime APEX converter APIs through libandroidicu.
 // users: libGLES_hawaii
 cc_library_shared {
-    name: "libshim_icu",
+    name: "libicu48",
     srcs: ["icu.cpp"],
     cflags: ["-Wall", "-Werror"],
-    shared_libs: ["libicuuc"],
+    shared_libs: ["libandroidicu"],
 }
 
 // ifc_set_mtu() (dropped from libnetutils) and the pre-char16_t

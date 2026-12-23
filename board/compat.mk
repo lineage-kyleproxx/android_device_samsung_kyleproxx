@@ -11,7 +11,6 @@ BOARD_VENDOR_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy
 # One "<library>|<shim>" entry per shim: the linker splits entries on ' ' and ':'
 TARGET_LD_SHIM_LIBS := \
     /system/vendor/lib/egl/libGLES_hawaii.so|libshim_atomic.so \
-    /system/vendor/lib/egl/libGLES_hawaii.so|libshim_icu.so \
     /system/vendor/lib/hw/gralloc.hawaii.so|libshim_atomic.so \
     /system/vendor/lib/hw/hwcomposer.hawaii.so|libshim_atomic.so \
     /system/vendor/lib/libuip.so|libshim_atomic.so \

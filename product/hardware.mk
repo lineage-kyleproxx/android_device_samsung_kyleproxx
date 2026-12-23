@@ -23,7 +23,7 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     libshim_atomic \
     libshim_gps \
-    libshim_icu \
+    libicu48 \
     libshim_omx \
     libshim_ril \
     libshim_vectorimpl
