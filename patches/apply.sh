@@ -9,14 +9,20 @@ declare -a pending=()
 projects=(bionic external/skia frameworks/av frameworks/base frameworks/native hardware/samsung
           packages/apps/{Bluetooth,FMRadio,Jelly,Recorder,Settings}
           system/bt system/core vendor/lineage)
+series=()
 for project in "${projects[@]}"; do
-    file="$patches/$project/0001-kyleproxx-q.patch"
+    series+=("$project/0001-kyleproxx-q.patch")
+done
+# Independent Android.bp change, also applicable to previously patched trees.
+series+=(packages/apps/Jelly/0002-build-video-activity.patch)
+for rel in "${series[@]}"; do
+    project=${rel%/*}
+    file="$patches/$rel"
     [[ -f "$file" ]] || { echo "Missing patch for $project" >&2; exit 1; }
-    rel=${file#"$patches"/}
     src=$top/$project
     [[ -d "$src" ]] || { echo "Missing project $project" >&2; exit 1; }
     if (cd "$src" && git apply --no-index --reverse --check "$file" 2>/dev/null); then
-        echo "Already applied: $project"
+        echo "Already applied: $rel"
         continue
     fi
     (cd "$src" && git apply --no-index --check "$file")

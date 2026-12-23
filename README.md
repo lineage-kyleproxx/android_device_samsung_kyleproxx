@@ -40,7 +40,7 @@ reported project before continuing. Kernel changes are on the kernel branch.
 * The vendor makefiles use the LineageOS 17.1 extraction tools with the
   existing proprietary files. The camera, radio and other legacy HALs
   retain device-specific adapters.
-* patches/ contains one patch per upstream project. The platform changes
+* patches/ contains patches grouped by upstream project. The platform changes
   cover legacy ELF text relocations, Parcel, EGL and composition, OMX,
   Samsung RIL, USB gadgets and Soong flags. App and Bluetooth changes
   cover wired FM, Jelly video links, Recorder and USB settings.

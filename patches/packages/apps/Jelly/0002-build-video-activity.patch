@@ -1,0 +1,20 @@
+From: kyleproxx contributors <noreply@github.com>
+Subject: [PATCH] Jelly: Include the Java video activity in the Kotlin build
+
+---
+diff --git a/app/src/main/Android.bp b/app/src/main/Android.bp
+index 06641ce80eff2e5fbbb15bf7fc9488770804ec17..630d2b864aa30e49d89c8d29ebbc6d0b8e4ee77d 100644
+--- a/app/src/main/Android.bp
++++ b/app/src/main/Android.bp
+@@ -19,7 +19,10 @@ android_app {
+ 
+     resource_dirs: ["res"],
+ 
+-    srcs: ["java/**/*.kt"],
++    srcs: [
++        "java/**/*.kt",
++        "java/**/*.java",
++    ],
+ 
+     product_specific: true,
+ 
