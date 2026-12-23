@@ -20,7 +20,9 @@ PRODUCT_COPY_FILES += \
     frameworks/av/services/audiopolicy/config/r_submix_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/r_submix_audio_policy_configuration.xml \
     frameworks/av/services/audiopolicy/config/usb_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/usb_audio_policy_configuration.xml
 
-# Camera (HAL1 camera.hawaii through the legacy provider)
+# Keep HAL1 through the passthrough provider in Android 10's standalone cameraserver.
+# TARGET_HAS_LEGACY_CAMERA_HAL1 would move the service to mediaserver
+# and conflict with platform camera service ownership.
 PRODUCT_PACKAGES += \
     android.hardware.camera.provider@2.4-impl \
     camera.device@1.0-impl \
