@@ -6,14 +6,15 @@ patches=$(cd "$(dirname "$0")" && pwd)
 top=${ANDROID_BUILD_TOP:-$(cd "$patches/../../../.." && pwd)}
 declare -a pending=()
 # Check every project before changing anything. Test actual content, not subjects.
-projects=(bionic external/skia frameworks/av frameworks/base frameworks/native hardware/samsung
+projects=(art bionic external/skia frameworks/av frameworks/base frameworks/native hardware/samsung
           packages/apps/{Bluetooth,FMRadio,Jelly,Recorder,Settings}
           system/bt system/core vendor/lineage)
 series=()
 for project in "${projects[@]}"; do
     series+=("$project/0001-kyleproxx-q.patch")
 done
-# Independent Android.bp change, also applicable to previously patched trees.
+# Independent follow-up patches also apply to already patched trees.
+series+=(frameworks/native/0002-hawaii-framebuffer.patch)
 series+=(packages/apps/Jelly/0002-build-video-activity.patch)
 for rel in "${series[@]}"; do
     project=${rel%/*}

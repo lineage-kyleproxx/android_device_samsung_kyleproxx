@@ -1,0 +1,81 @@
+From bf1b4a70e2a34f7473c1550fd4f24046d3953202 Mon Sep 17 00:00:00 2001
+From: noel noel <notnoel12345678@gmail.com>
+Date: Thu, 24 Dec 2026 11:39:37 +0100
+Subject: [PATCH] SurfaceFlinger: Request texture-capable Hawaii client buffers
+ and log EGL import errors
+
+---
+ libs/renderengine/gl/GLESRenderEngine.cpp       |  7 +++++++
+ .../CompositionEngine/src/RenderSurface.cpp     | 17 ++++++++++++-----
+ 2 files changed, 19 insertions(+), 5 deletions(-)
+
+diff --git a/libs/renderengine/gl/GLESRenderEngine.cpp b/libs/renderengine/gl/GLESRenderEngine.cpp
+index d2a7525..cecae02 100644
+--- a/libs/renderengine/gl/GLESRenderEngine.cpp
++++ b/libs/renderengine/gl/GLESRenderEngine.cpp
+@@ -916,6 +916,13 @@ EGLImageKHR GLESRenderEngine::createFramebufferImageIfNeeded(ANativeWindowBuffer
+     };
+     EGLImageKHR image = eglCreateImageKHR(mEGLDisplay, EGL_NO_CONTEXT, EGL_NATIVE_BUFFER_ANDROID,
+                                           nativeBuffer, attributes);
++    if (image == EGL_NO_IMAGE_KHR) {
++        const EGLint error = eglGetError();
++        ALOGE("Framebuffer EGLImage failed: egl=%#x usage=%#" PRIx64 " fmt=%d protected=%d",
++              static_cast<unsigned>(error), graphicBuffer->getUsage(),
++              graphicBuffer->getPixelFormat(), isProtected);
++        return EGL_NO_IMAGE_KHR;
++    }
+     if (useFramebufferCache) {
+         if (image != EGL_NO_IMAGE_KHR) {
+             std::lock_guard<std::mutex> lock(mFramebufferImageCacheMutex);
+diff --git a/services/surfaceflinger/CompositionEngine/src/RenderSurface.cpp b/services/surfaceflinger/CompositionEngine/src/RenderSurface.cpp
+index 3fcd9d1..5703075 100644
+--- a/services/surfaceflinger/CompositionEngine/src/RenderSurface.cpp
++++ b/services/surfaceflinger/CompositionEngine/src/RenderSurface.cpp
+@@ -24,6 +24,7 @@
+ #include <compositionengine/RenderSurfaceCreationArgs.h>
+ #include <compositionengine/impl/DumpHelpers.h>
+ #include <compositionengine/impl/RenderSurface.h>
++#include <hardware/gralloc.h>
+ #include <log/log.h>
+ #include <renderengine/RenderEngine.h>
+ #include <sync/sync.h>
+@@ -65,6 +66,13 @@ bool RenderSurface::isValid() const {
+     return mSize.isValid();
+ }
+ 
++// Hawaii imports the client target as an EGLImage texture. Match the
++// unprotected buffer usage supplied by its EGL window implementation on Pie.
++// The consumer adds HW_FB and HW_COMPOSER. Never request CPU access on protected buffers.
++static constexpr uint64_t kHawaiiClientUsage =
++        GRALLOC_USAGE_HW_RENDER | GRALLOC_USAGE_HW_TEXTURE | GRALLOC_USAGE_PRIVATE_0 |
++        GRALLOC_USAGE_SW_READ_RARELY | GRALLOC_USAGE_SW_WRITE_RARELY;
++
+ void RenderSurface::initialize() {
+     ANativeWindow* const window = mNativeWindow.get();
+ 
+@@ -72,7 +80,7 @@ void RenderSurface::initialize() {
+     ALOGE_IF(status != NO_ERROR, "Unable to connect BQ producer: %d", status);
+     status = native_window_set_buffers_format(window, HAL_PIXEL_FORMAT_RGBA_8888);
+     ALOGE_IF(status != NO_ERROR, "Unable to set BQ format to RGBA888: %d", status);
+-    status = native_window_set_usage(window, GRALLOC_USAGE_HW_RENDER);
++    status = native_window_set_usage(window, kHawaiiClientUsage);
+     ALOGE_IF(status != NO_ERROR, "Unable to set BQ usage bits for GPU rendering: %d", status);
+ }
+ 
+@@ -95,10 +103,9 @@ void RenderSurface::setBufferDataspace(ui::Dataspace dataspace) {
+ }
+ 
+ void RenderSurface::setProtected(bool useProtected) {
+-    uint64_t usageFlags = GRALLOC_USAGE_HW_RENDER;
+-    if (useProtected) {
+-        usageFlags |= GRALLOC_USAGE_PROTECTED;
+-    }
++    const uint64_t usageFlags = useProtected
++            ? (GRALLOC_USAGE_HW_RENDER | GRALLOC_USAGE_PROTECTED)
++            : kHawaiiClientUsage;
+     const int status = native_window_set_usage(mNativeWindow.get(), usageFlags);
+     ALOGE_IF(status != NO_ERROR, "Unable to set BQ usage bits for protected content: %d", status);
+     if (status == NO_ERROR) {
+-- 
+2.56.1
+
