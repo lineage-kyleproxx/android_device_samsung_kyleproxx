@@ -47,8 +47,11 @@ BOARD_BOOTIMAGE_PARTITION_SIZE              := 8388608
 # //Fake Values to workaround build
 BOARD_RECOVERYIMAGE_PARTITION_SIZE          := 10279424
 # //
-# The recovery of 8.1 is larger, gzip does not make it small enough
+# The recovery is larger since 8.1, gzip does not make it small enough
 LZMA_RAMDISK_TARGETS                        := recovery
+# Put the images into the package as they were built: releasetools would compress the
+# recovery with gzip again, and that one does not fit
+BOARD_CUSTOM_BOOTIMG                        := true
 BOARD_SYSTEMIMAGE_PARTITION_SIZE            := 1200283648
 BOARD_SYSTEMIMAGE_JOURNAL_SIZE              := 0
 # Actual size is 2382364672
