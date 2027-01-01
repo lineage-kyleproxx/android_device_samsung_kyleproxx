@@ -152,9 +152,10 @@ in the manifest, and SELinux set in the kernel.
 | Functions that the closed programs import | Compared with bionic, libutils, BoringSSL and protobuf of Android 9 |
 | Complete build | Succeeds since `hawaii` `5d2b0b1` |
 | First start on a phone | Kernel, init and the services start; stopped at the first frames, see above |
+| Second start, with only the two corrected files copied to the phone | Boots, three buffers in the log |
 | Android 9's `HWC2On1Adapter` with our `hwc_prepare()`, run on a PC | Before: every second of 6 frames through GLES and not shown. After: none |
 
-Not checked: the container, and everything on a phone after the boot animation.
+Not checked: the container, and the functions of the phone, see `TESTING.md`.
 
 ## Open points
 
