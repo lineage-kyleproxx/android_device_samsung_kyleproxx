@@ -96,9 +96,6 @@ TARGET_FORCE_HWC_FOR_VIRTUAL_DISPLAYS       := true
 # Charger
 BOARD_CHARGER_ENABLE_SUSPEND                := true
 
-# libhealthd
-BOARD_HAL_STATIC_LIBRARIES                  := libhealthd.hawaii
-
 # RIL
 SIM_COUNT                                   := 2
 
