@@ -41,7 +41,7 @@ int main()
         printf("%s: %s (%d)\n", name, value.string(), err);
     }
     Vector<uint8_t> session;
-    err = drm->openSession(session);
+    err = drm->openSession(DrmPlugin::kSecurityLevelMax, session);
     printf("openSession: %d%s, %zu bytes\n", err,
            err == ERROR_DRM_NOT_PROVISIONED ? " (not provisioned yet)" : "", session.size());
     if (!err)

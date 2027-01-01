@@ -148,11 +148,11 @@ static int play(AMediaExtractor *ex, AMediaFormat *format, const char *mime, AMe
             info.w * height / width, PIXEL_FORMAT_RGBX_8888, 0);
     if (control == NULL)
         return 1;
-    SurfaceComposerClient::openGlobalTransaction();
-    control->setLayer(0x7fffffff);
-    control->setPosition(0, 100);
-    control->show();
-    SurfaceComposerClient::closeGlobalTransaction();
+    SurfaceComposerClient::Transaction()
+            .setLayer(control, 0x7fffffff)
+            .setPosition(control, 0, 100)
+            .show(control)
+            .apply();
     sp<Surface> surface = control->getSurface();
 
     AMediaCodec *codec = AMediaCodec_createDecoderByType(mime);
