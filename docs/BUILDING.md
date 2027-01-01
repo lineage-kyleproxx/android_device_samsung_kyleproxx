@@ -6,11 +6,12 @@ Install *git-lfs* first and run `git lfs install`: the WebView of LineageOS is s
 $ mkdir los16 && cd los16
 $ repo init -u https://github.com/LineageOS/android -b lineage-16.0 --git-lfs
 $ mkdir -p .repo/local_manifests
-$ cp <device tree>/docs/kyleproxx.xml .repo/local_manifests/
+$ curl -o .repo/local_manifests/kyleproxx.xml https://raw.githubusercontent.com/lineage-kyleproxx/android_device_samsung_kyleproxx/lineage-16.0-oss/docs/kyleproxx.xml
 $ repo sync
 ```
-`kyleproxx.xml` expects the five `lineage-16.0` branches at `Kyleproxx-opensource`. Change `fetch`
-in it if they are somewhere else. No patches have to be applied.
+`kyleproxx.xml` takes the `lineage-16.0-oss` branches of the five repositories at `lineage-kyleproxx`.
+The branch `lineage-16.0` there is the older port with the closed libraries; the two don't mix.
+No patches have to be applied.
 
 ## Build
 ```sh

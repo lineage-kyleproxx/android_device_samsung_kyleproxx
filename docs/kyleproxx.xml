@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- LineageOS 16.0 for kyleproxx: copy this to .repo/local_manifests/kyleproxx.xml.
-     Change "fetch" when the lineage-16.0 branches are somewhere else. -->
+     The branches are called lineage-16.0-oss, as lineage-16.0 is an older port there. -->
 <manifest>
-  <remote name="kyleproxx" fetch="https://github.com/Kyleproxx-opensource" revision="lineage-16.0" />
+  <remote name="kyleproxx" fetch="https://github.com/lineage-kyleproxx" revision="lineage-16.0-oss" />
 
   <project path="device/samsung/kyleproxx" name="android_device_samsung_kyleproxx" remote="kyleproxx" />
   <project path="kernel/samsung/kyleproxx" name="android_kernel_samsung_kyleproxx" remote="kyleproxx" />
