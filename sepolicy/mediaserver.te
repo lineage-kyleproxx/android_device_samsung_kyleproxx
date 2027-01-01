@@ -1,6 +1,4 @@
 #allow mediaserver system_file:file execmod;
-allow mediaserver cameraserver_service:service_manager add;
-
 # the camera asks for the size of the display
 allow mediaserver graphics_device:dir search;
 

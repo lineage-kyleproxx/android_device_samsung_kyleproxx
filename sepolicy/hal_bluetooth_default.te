@@ -1,0 +1,4 @@
+# The chip is at /dev/ttyS0, its address in /efs/bluetooth
+allow hal_bluetooth_default hci_attach_dev:chr_file rw_file_perms;
+r_dir_file(hal_bluetooth_default, bluetooth_efs_file)
+allow hal_bluetooth_default efs_file:dir search;

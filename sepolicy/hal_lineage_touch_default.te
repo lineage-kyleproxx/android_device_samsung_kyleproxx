@@ -1,0 +1,2 @@
+# Turn the keys below the screen off, /sys/class/sec/sec_touchkey/keypad_enable
+allow hal_lineage_touch_default sysfs:file rw_file_perms;

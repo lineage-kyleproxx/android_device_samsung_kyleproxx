@@ -1,6 +1,7 @@
 # Load dhd.ko, which reads the MAC address in /efs/wifi
-allow hal_wifi_default self:capability { sys_module dac_override };
-r_dir_file(hal_wifi_default, efs_file)
+allow hal_wifi_default self:capability sys_module;
+allow hal_wifi_default efs_file:dir rw_dir_perms;
+allow hal_wifi_default efs_file:file create_file_perms;
 
 # Choose its firmware, /sys/module/dhd/parameters/firmware_path
 allow hal_wifi_default sysfs:file w_file_perms;
