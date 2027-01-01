@@ -105,6 +105,10 @@ PRODUCT_PACKAGES += \
     android.hardware.camera.provider@2.4-service \
     camera.device@1.0-impl
 
+# Keys below the screen
+PRODUCT_PACKAGES += \
+    vendor.lineage.touch@1.0-service.kyleproxx
+
 # USB accessory
 PRODUCT_PACKAGES += \
     com.android.future.usb.accessory

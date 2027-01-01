@@ -141,9 +141,6 @@ TW_NO_CPU_TEMP                              := true
 BOARD_HAS_NO_REAL_SDCARD                    := true
 HAVE_SELINUX                                := true
 
-# LineageHW
-BOARD_HARDWARE_CLASS                        := hardware/samsung/lineagehw/ device/samsung/kyleproxx/lineagehw/
-
 # HIDL
 DEVICE_MANIFEST_FILE                        := device/samsung/kyleproxx/manifest.xml
 
