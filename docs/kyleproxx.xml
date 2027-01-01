@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- LineageOS 16.0 for kyleproxx: copy this to .repo/local_manifests/kyleproxx.xml.
+     Change "fetch" when the lineage-16.0 branches are somewhere else. -->
+<manifest>
+  <remote name="kyleproxx" fetch="https://github.com/Kyleproxx-opensource" revision="lineage-16.0" />
+
+  <project path="device/samsung/kyleproxx" name="android_device_samsung_kyleproxx" remote="kyleproxx" />
+  <project path="kernel/samsung/kyleproxx" name="android_kernel_samsung_kyleproxx" remote="kyleproxx" />
+  <project path="vendor/samsung/kyleproxx" name="android_vendor_samsung_kyleproxx" remote="kyleproxx" />
+  <project path="hardware/broadcom/hawaii" name="android_hardware_broadcom_hawaii" remote="kyleproxx" />
+  <project path="hardware/broadcom/hawaii-gles" name="android_hardware_broadcom_hawaii-gles" remote="kyleproxx" />
+
+  <!-- macloader -->
+  <project path="hardware/samsung" name="LineageOS/android_hardware_samsung" remote="github" revision="lineage-16.0" />
+  <!-- The compiler for the kernel -->
+  <project path="prebuilts/gcc/linux-x86/arm/arm-eabi-4.7" name="platform/prebuilts/gcc/linux-x86/arm/arm-eabi-4.7" clone-depth="1" remote="aosp" revision="refs/tags/android-4.4.4_r2.0.1" />
+
+  <!-- The WebViews for other processors, several hundred MB -->
+  <remove-project name="LineageOS/android_external_chromium-webview_prebuilt_arm64" />
+  <remove-project name="LineageOS/android_external_chromium-webview_prebuilt_x86" />
+  <remove-project name="LineageOS/android_external_chromium-webview_prebuilt_x86_64" />
+</manifest>
