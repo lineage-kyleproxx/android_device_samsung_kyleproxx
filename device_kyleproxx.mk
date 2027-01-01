@@ -35,9 +35,8 @@ PRODUCT_COPY_FILES += \
 
 # Filesystem management tools
 PRODUCT_PACKAGES += \
-    make_ext4fs \
     e2fsck \
-    mkfs.f2fs \
+    make_f2fs \
     fsck.f2fs
 
 # GPS/RIL
@@ -237,7 +236,7 @@ PRODUCT_DEXPREOPT_SPEED_APPS += \
     LatinIME \
     Snap \
     SystemUI \
-    Trebuchet \
+    TrebuchetQuickStep \
     messaging
 
 # Aurora Store, built from its latest source: leave it out with WITH_AURORA=false
