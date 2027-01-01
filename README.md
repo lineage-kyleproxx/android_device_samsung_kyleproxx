@@ -31,16 +31,6 @@ Android 8.1 (Oreo), or `cm-14.1`, Android 7.1 (Nougat).
 ### Build:
 See [docs/BUILDING.md](docs/BUILDING.md).
 
-### Aurora Store:
-[Aurora Store](https://gitlab.com/AuroraOSS/AuroraStore) is a system app here. Every build looks for
-its latest release and builds it from source, see `aurora/build.sh`. That needs the Android SDK, whose
-terms have to be accepted once before the first build:
-```sh
-$ HOME=$PWD/.home device/samsung/kyleproxx/aurora/build.sh --licenses
-```
-  - `AURORA_VERSION=4.8.4` in front of the build command takes this version instead of the latest
-  - `WITH_AURORA=false` leaves Aurora Store out
-
 ### Other resource:
   - Kernel source: https://github.com/Kyleproxx-opensource/android_kernel_samsung_kyleproxx
   - Vendor blobs: https://github.com/Kyleproxx-opensource/android_vendor_samsung_kyleproxx

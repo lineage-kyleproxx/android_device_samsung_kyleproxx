@@ -11,7 +11,7 @@ nothing has started on a phone yet.
 
 | Repository | Changes | Would `lineage-15.1` have built? |
 |---|---|---|
-| `android_device_samsung_kyleproxx` | 15 commits and these documents | No: product not found, overlay, SELinux policy |
+| `android_device_samsung_kyleproxx` | 16 commits and these documents | No: product not found, overlay, SELinux policy |
 | `android_kernel_samsung_kyleproxx` | 16 commits, 12 of them from `lineage-20.0` | Yes, but with problems at run time |
 | `android_hardware_broadcom_hawaii` | 1 fix, tests | No: video decoder |
 | `android_hardware_broadcom_hawaii-gles` | 2 commits from `lineage-20.0`, tests | No: clash over `bool` |
@@ -35,6 +35,9 @@ nothing has started on a phone yet.
 | `e37da7a` | `health@2.0-service` instead of `health@1.0-impl` and `libhealthd.hawaii` | `system_server` asks for version 2.0 and does not start without it |
 | `127312c` | `configstore@1.1` in the manifest | SurfaceFlinger reads there that the phone has no sync framework. Without the entry it asks once and may be too early |
 | `046e38e` | fstab: `max_comp_streams`, no `length=` for `/data` | `zramstreams` is unknown now. The negative length was taken for the size when formatting f2fs; Android leaves room for the encryption footer by itself |
+
+### Removed
+Aurora Store, with its build script: 15.1 built it from its latest source as a system app.
 
 ### Needed for a function
 | Commit | Change | Reason |
@@ -136,7 +139,7 @@ Not checked: linking, a complete build, the container, and everything on a phone
    5,077,848. `BOARD_RECOVERYIMAGE_PARTITION_SIZE` is larger than the partition, as in 15.1, so the
    build does not complain. Keep TWRP until the size is known.
 2. **The system may be too large.** All apps are compiled in advance as in 15.1. If it does not fit,
-   use `WITH_AURORA=false`, or set `WITH_DEXPREOPT_BOOT_IMG_AND_SYSTEM_SERVER_ONLY` to `true`.
+   set `WITH_DEXPREOPT_BOOT_IMG_AND_SYSTEM_SERVER_ONLY` to `true`.
 3. **SELinux is permissive.** When enforcing, `macloader` can probably not write `/data/.cid.info`
    any more; the Wi-Fi driver does not use that file.
 4. Calls and mobile data had not been tested in 15.1 either.

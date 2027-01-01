@@ -15,10 +15,8 @@ in it if they are somewhere else. No patches have to be applied.
 ## Build
 ```sh
 $ docker build -t los16-build device/samsung/kyleproxx/docker
-$ HOME=$PWD/.home device/samsung/kyleproxx/aurora/build.sh --licenses   # once, for Aurora Store
 $ device/samsung/kyleproxx/docker/build.sh bacon
 ```
-  - `WITH_AURORA=false` in front of the command leaves Aurora Store out
   - `BUILD_GO=true` builds the variant for little memory
 
 Without the container: `source build/envsetup.sh && lunch lineage_kyleproxx-userdebug && make bacon`.
