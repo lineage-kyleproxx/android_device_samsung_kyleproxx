@@ -94,6 +94,9 @@ TARGET_SCREEN_WIDTH                         := 480
 # Hardware rendering
 TARGET_RUNNING_WITHOUT_SYNC_FRAMEWORK       := true
 TARGET_FORCE_HWC_FOR_VIRTUAL_DISPLAYS       := true
+# The GLES driver takes the next buffer as soon as it gives one back. With only two,
+# SurfaceFlinger would wait for itself.
+NUM_FRAMEBUFFER_SURFACE_BUFFERS             := 3
 
 # Charger
 BOARD_CHARGER_ENABLE_SUSPEND                := true
