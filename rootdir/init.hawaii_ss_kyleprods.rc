@@ -508,6 +508,10 @@ on property:init.svc.macloader=stopped
         chmod 0664 /data/.cid.info
         chown system root /data/.rev
         chmod 0660 /data/.rev
+
+# dhd.ko is loaded. The Wi-Fi service, user wifi, tells it here which firmware to use
+on property:wlan.driver.status=ok
+        chown wifi wifi /sys/module/dhd/parameters/firmware_path
 # End of wifi
 
     service gpsd /vendor/bin/glgps -c /vendor/etc/gps/glconfig.xml

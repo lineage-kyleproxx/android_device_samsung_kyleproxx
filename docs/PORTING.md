@@ -53,6 +53,12 @@ hands them out and limits the program to exactly those. As the file also asked f
 the kernel would have refused to start it. That capability was there for the MAC address in
 `/efs/wifi`, so the Wi-Fi service now owns that folder instead.
 
+### Found on the phone
+- Wi-Fi switched itself off again: `Failed to open wlan fw path param: Permission denied`. 15.1 gave
+  the Wi-Fi service `DAC_OVERRIDE` in `config.fs`, which was removed for Android 9 (see above), and
+  that right went with it. Now `init` gives `firmware_path` of `dhd.ko` to user `wifi` once the
+  driver is loaded, and the service needs no such right.
+
 ## Kernel
 
 Taken from `lineage-20.0` with the original authors (`git cherry-pick -x`):
