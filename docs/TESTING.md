@@ -33,6 +33,15 @@ If it restarts before adb is there: start TWRP right afterwards and copy `/proc/
 | 16 | Lineage navigation bar on | Keys below the screen are off | `logcat -s vendor.lineage.touch@1.0-service.kyleproxx` |
 | 17 | `free -h` | About 384 MB of swap, and a part of it used later | `dmesg` for `zram` |
 
+## If it stops without an error
+Something waits. After a minute, while it hangs:
+```sh
+$ adb root
+$ adb shell 'for p in surfaceflinger system_server bootanimation; do debuggerd -b $(pidof $p); done' > stacks.txt
+$ adb shell dumpsys SurfaceFlinger > sf.txt
+$ adb shell dmesg > dmesg.txt
+```
+
 ## If the picture is wrong
 These help to find the part at fault, without a new build:
 ```sh

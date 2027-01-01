@@ -95,7 +95,25 @@ turning off real time groups (9 has no cpu cgroups without a budget).
 - Tests in both (`d19a9f7`, `28f6ddf`) and for Widevine (`c55267f`): windows are changed with
   `SurfaceComposerClient::Transaction`, and `MediaCodec` uses `MediaCodecBuffer`.
 
-Gralloc, hwcomposer, camera, audio, GPS, sensors, lights and RIL needed no change.
+Gralloc, camera, audio, GPS, sensors, lights and RIL needed no change.
+
+### The first start stopped before the boot animation
+
+Android 9 no longer has the SurfaceFlinger for version 1 of the hwcomposer interface that 8.1 used
+here. It talks to ours through `HWC2On1Adapter`. That led to two faults, found with the first log
+from a phone:
+
+1. The adapter sets all layers back to "compose with GLES" before every frame. Our hwcomposer only
+   decided anew if the layers had moved, so every second frame of the animation went to GLES, while
+   the hwcomposer still took itself to be in charge and did not show the result. It now decides for
+   every frame (`hawaii`, `hwcomposer.cpp`).
+2. `eglSwapBuffers()` of this GLES driver takes the next buffer at once. SurfaceFlinger had two
+   buffers for its own picture: one on the screen, one just queued. The second frame through GLES
+   waited for a free one for ever, and with it `system_server`. There are three now
+   (`NUM_FRAMEBUFFER_SURFACE_BUFFERS`, device tree).
+
+The second fault would also have stopped the phone with the first one fixed, as soon as something
+needs GLES, such as night light or a dimmed background.
 
 ## Vendor files
 
@@ -132,8 +150,11 @@ in the manifest, and SELinux set in the kernel.
 | Makefiles | Read without errors, all files to copy exist |
 | Overlays and manifest | Valid XML, every name exists in Android 9 |
 | Functions that the closed programs import | Compared with bionic, libutils, BoringSSL and protobuf of Android 9 |
+| Complete build | Succeeds since `hawaii` `5d2b0b1` |
+| First start on a phone | Kernel, init and the services start; stopped at the first frames, see above |
+| Android 9's `HWC2On1Adapter` with our `hwc_prepare()`, run on a PC | Before: every second of 6 frames through GLES and not shown. After: none |
 
-Not checked: linking, a complete build, the container, and everything on a phone.
+Not checked: the container, and everything on a phone after the boot animation.
 
 ## Open points
 
