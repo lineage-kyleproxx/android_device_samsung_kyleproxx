@@ -13,7 +13,7 @@ nothing has started on a phone yet.
 |---|---|---|
 | `android_device_samsung_kyleproxx` | 16 commits and these documents | No: product not found, overlay, SELinux policy |
 | `android_kernel_samsung_kyleproxx` | 16 commits, 12 of them from `lineage-20.0` | Yes, but with problems at run time |
-| `android_hardware_broadcom_hawaii` | 1 fix, tests | No: video decoder |
+| `android_hardware_broadcom_hawaii` | 2 fixes, tests | No: video decoder |
 | `android_hardware_broadcom_hawaii-gles` | 2 commits from `lineage-20.0`, tests | No: clash over `bool` |
 | `android_vendor_samsung_kyleproxx` | 1 file removed | Yes |
 
@@ -86,6 +86,8 @@ turning off real time groups (9 has no cpu cgroups without a budget).
 
 - `hawaii` `73dac7d`: `handlePortSettingsChange()` got the color format as a new argument. The old
   call passed the crop mode in its place.
+- `hawaii` `5d2b0b1`: `libstagefrighthw` no longer asks for C++11. The media and HIDL headers of
+  Android 9 need C++14; the first complete build stopped here.
 - `hawaii-gles` `41e1653`: its own `bool` clashed with the one of the C library; `-w` is not allowed
   any more.
 - `hawaii-gles` `13a4579`: a comparison that was always true made every depth format report 24 bits
