@@ -83,7 +83,6 @@ WIFI_DRIVER_MODULE_PATH                     := "/vendor/lib/modules/dhd.ko"
 WIFI_DRIVER_MODULE_NAME                     := "dhd"
 WIFI_DRIVER_MODULE_ARG                      := "firmware_path=/vendor/etc/wifi/bcmdhd_sta.bin nvram_path=/vendor/etc/wifi/nvram_net.txt"
 WIFI_BAND                                   := 802_11_ABG
-TARGET_FS_CONFIG_GEN                        := device/samsung/kyleproxx/config.fs
 
 # LightHAL
 TARGET_PROVIDES_LIBLIGHT                    := true
